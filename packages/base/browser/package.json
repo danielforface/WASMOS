@@ -1,7 +1,7 @@
 {
   "id": "wasmos.system.browser",
   "name": "Browser",
-  "version": "6.0.0",
+  "version": "6.2.0",
   "format": "assemblyscript",
   "capabilities": [],
   "services": []

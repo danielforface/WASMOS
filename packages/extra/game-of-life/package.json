@@ -1,7 +1,7 @@
 {
   "id": "wasmos.extra.game-of-life",
   "name": "Conway’s Game of Life",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "format": "assemblyscript",
   "capabilities": [],
   "services": []

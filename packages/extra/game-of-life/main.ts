@@ -68,7 +68,7 @@ export function step(): i32 {
     }
   }
 
-  return pixels.dataStart;
+  return <i32>pixels.dataStart;
 }
 
 export function getWidth(): i32 { return WIDTH * 4; }

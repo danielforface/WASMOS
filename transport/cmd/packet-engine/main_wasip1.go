@@ -31,7 +31,24 @@ var mode string
 var mu sync.Mutex
 var next int
 var channels = map[int]*webrtc.DataChannel{}
-var streams = map[int]*wt.Stream{}
+
+type reader interface {
+	io.Reader
+	CancelRead(wt.StreamErrorCode)
+}
+type writer interface {
+	io.WriteCloser
+	CancelWrite(wt.StreamErrorCode)
+	SetWriteDeadline(time.Time) error
+}
+type streamPair struct {
+	r         reader
+	w         writer
+	busy      bool
+	discarded bool
+}
+
+var streams = map[int]*streamPair{}
 var pending int
 
 type Command struct {
@@ -63,7 +80,7 @@ func failure(e error) {
 		emit("error", 0, e.Error(), nil)
 	}
 }
-func registerDC(dc *webrtc.DataChannel) {
+func registerDC(dc *webrtc.DataChannel, local bool) {
 	mu.Lock()
 	if len(channels) >= maxHandles {
 		mu.Unlock()
@@ -74,39 +91,59 @@ func registerDC(dc *webrtc.DataChannel) {
 	id := next
 	channels[id] = dc
 	mu.Unlock()
+	if local {
+		emit("channel-created", id, dc.Label(), nil)
+	}
 	dc.OnOpen(func() { emit("channel", id, dc.Label(), nil) })
 	dc.OnMessage(func(m webrtc.DataChannelMessage) {
 		if len(m.Data) > 48*1024 {
 			dc.Close()
 			return
 		}
-		emit("message", id, "", m.Data)
+		kind := ""
+		if m.IsString {
+			kind = "text"
+		}
+		emit("message", id, kind, m.Data)
 	})
 	dc.OnClose(func() { mu.Lock(); delete(channels, id); mu.Unlock(); emit("channel-close", id, "", nil) })
 }
-func attach(s *wt.Stream) {
+func attach(r reader, w writer, direction string) {
 	mu.Lock()
 	if len(streams) >= maxHandles {
 		mu.Unlock()
-		s.CancelRead(0)
-		s.CancelWrite(0)
+		if r != nil {
+			r.CancelRead(0)
+		}
+		if w != nil {
+			w.CancelWrite(0)
+		}
+		emit("error", 0, "stream limit reached", nil)
 		return
 	}
 	next++
 	id := next
-	streams[id] = s
+	pair := &streamPair{r: r, w: w}
+	streams[id] = pair
 	mu.Unlock()
-	emit("stream", id, "", nil)
+	emit("stream", id, direction, nil)
+	if r == nil {
+		return
+	}
 	go func() {
 		b := make([]byte, 16*1024)
 		for {
-			n, e := s.Read(b)
+			n, e := r.Read(b)
 			if n > 0 {
 				emit("stream-data", id, "", b[:n])
 			}
 			if e != nil {
+				if pair.discarded {
+					return
+				}
 				if e != io.EOF {
-					failure(e)
+					emit("stream-error", id, e.Error(), nil)
+					return
 				}
 				emit("stream-end", id, "", nil)
 				return
@@ -133,11 +170,16 @@ func start(c Command) error {
 	if e != nil {
 		return e
 	}
-	r, e := netip.ParseAddrPort(c.Remote)
-	if e != nil {
-		return e
+	var p *wire.Port
+	if c.Op == "rtc" && c.Remote == "" {
+		p, e = wire.NewOfferPort(l)
+	} else {
+		r, err := netip.ParseAddrPort(c.Remote)
+		if err != nil {
+			return err
+		}
+		p, e = wire.NewPort(l, r)
 	}
-	p, e := wire.NewPort(l, r)
 	if e != nil {
 		return e
 	}
@@ -149,7 +191,7 @@ func start(c Command) error {
 			p.Close()
 			return e
 		}
-		peer.OnDataChannel(registerDC)
+		peer.OnDataChannel(func(d *webrtc.DataChannel) { registerDC(d, false) })
 		peer.OnConnectionStateChange(func(state webrtc.PeerConnectionState) { emit("rtc-state", 0, state.String(), nil) })
 		return nil
 	}
@@ -174,7 +216,16 @@ func start(c Command) error {
 				if e != nil {
 					return
 				}
-				attach(st)
+				attach(st, st, "incoming")
+			}
+		}()
+		go func() {
+			for {
+				st, err := s.AcceptUniStream(ctx)
+				if err != nil {
+					return
+				}
+				attach(st, nil, "incoming-uni")
 			}
 		}()
 		for {
@@ -215,6 +266,15 @@ func command(n uint32) int32 {
 	switch c.Op {
 	case "rtc", "webtransport":
 		e = start(c)
+	case "peer":
+		if peer == nil {
+			return -3
+		}
+		a, err := netip.ParseAddrPort(c.Remote)
+		if err != nil {
+			return -3
+		}
+		e = port.BindPeer(a)
 	case "channel":
 		if peer == nil || len(c.Label) > 256 || len(channels) >= maxHandles {
 			return -3
@@ -222,7 +282,7 @@ func command(n uint32) int32 {
 		var d *webrtc.DataChannel
 		d, e = peer.CreateDataChannel(c.Label, nil)
 		if e == nil {
-			registerDC(d)
+			registerDC(d, true)
 		}
 	case "offer", "answer":
 		if peer == nil {
@@ -249,17 +309,36 @@ func command(n uint32) int32 {
 			return -3
 		}
 		e = peer.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: c.SDP})
-	case "message":
+	case "channel-close":
+		d := channels[c.ID]
+		if d == nil {
+			return -3
+		}
+		e = d.Close()
+	case "message", "text":
 		d := channels[c.ID]
 		if d == nil || len(c.Data) > 48*1024 || d.BufferedAmount() > 256*1024 {
 			return -3
 		}
-		e = d.Send(c.Data)
+		if c.Op == "text" {
+			e = d.SendText(string(c.Data))
+		} else {
+			e = d.Send(c.Data)
+		}
 	case "datagram":
 		if session == nil {
 			return -3
 		}
 		e = session.SendDatagram(c.Data)
+	case "uni":
+		if session == nil || len(streams) >= maxHandles {
+			return -3
+		}
+		var s *wt.SendStream
+		s, e = session.OpenUniStream()
+		if e == nil {
+			attach(nil, s, "outgoing-uni")
+		}
 	case "stream":
 		if session == nil || len(streams) >= maxHandles {
 			return -3
@@ -267,7 +346,7 @@ func command(n uint32) int32 {
 		var s *wt.Stream
 		s, e = session.OpenStream()
 		if e == nil {
-			attach(s)
+			attach(s, s, "outgoing")
 		}
 	case "write", "finish", "release":
 		s := streams[c.ID]
@@ -275,19 +354,39 @@ func command(n uint32) int32 {
 			return -3
 		}
 		if c.Op == "release" {
-			s.CancelRead(0)
-			s.CancelWrite(0)
+			s.discarded = true
+			if s.r != nil {
+				s.r.CancelRead(0)
+			}
+			if s.w != nil {
+				s.w.CancelWrite(0)
+			}
 			delete(streams, c.ID)
 			return 0
 		}
+		if s.w == nil || s.busy {
+			return -3
+		}
+		s.busy = true
 		if !async(func() error {
+			s.w.SetWriteDeadline(time.Now().Add(wire.HandshakeTimeout))
+			var err error
 			if c.Op == "finish" {
-				return s.Close()
+				err = s.w.Close()
+			} else {
+				_, err = s.w.Write(c.Data)
 			}
-			s.SetWriteDeadline(time.Now().Add(wire.HandshakeTimeout))
-			_, e := s.Write(c.Data)
-			return e
+			s.busy = false
+			if !s.discarded {
+				if err != nil {
+					emit("stream-error", c.ID, err.Error(), nil)
+				} else {
+					emit("wrote", c.ID, c.Op, nil)
+				}
+			}
+			return nil
 		}) {
+			s.busy = false
 			return -4
 		}
 	default:
@@ -305,7 +404,11 @@ func feed(n uint32) int32 {
 	if port == nil || n == 0 || n > wire.MaxDatagram {
 		return -1
 	}
-	if e := port.Feed(port.PeerAddr().AddrPort(), buf[:n]); e != nil {
+	remote := port.PeerAddr()
+	if remote == nil {
+		return -2
+	}
+	if e := port.Feed(remote.AddrPort(), buf[:n]); e != nil {
 		return -2
 	}
 	return 0

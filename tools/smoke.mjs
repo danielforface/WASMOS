@@ -4,7 +4,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {readFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import assert from 'node:assert/strict';
-const url='http://127.0.0.1:4173',ref='1234567890abcdef1234567890abcdef12345678';
+const url='http://127.0.0.1:4173',ref=process.env.WASMOS_CATALOG_REVISION||'1234567890abcdef1234567890abcdef12345678';
 const catalog=JSON.parse(await readFile('packages/catalog.json','utf8')),base=catalog.packages.filter(p=>p.group==='base');
 const server=spawn(process.execPath,['tools/serve.mjs']);server.on('error',e=>console.error(e.message));
 let browser;
@@ -30,6 +30,7 @@ try{
  assert.equal(await page.locator('[data-package-id]').count(),0);assert.deepEqual(packageRequests,[]);
  await page.locator('#package-desktop-bar [data-install-base]').click();
  await page.waitForFunction(n=>document.querySelectorAll('[data-package-id]').length===n,base.length);
+ if(process.env.WASMOS_CATALOG_REVISION)assert.ok(!packageRequests.some(x=>x.includes('api.github.com')));
  assert.ok(!packageRequests.some(x=>x.includes('/extra/')));
  assert.equal(await page.evaluate(()=>WASM_OS_V31.graph().services.length),0);
  await page.locator('[data-package-id="wasmos.system.clock"] button').first().click();
@@ -44,10 +45,11 @@ try{
  packageRequests.length=0;offline=true;await page.reload();await page.locator('[data-package-id="wasmos.extra.fibonacci"]').waitFor();assert.deepEqual(packageRequests,[]);
  assert.equal(await page.evaluate(()=>WASM_OS_V31.graph().services.length),0);
  await page.locator('[data-package-id="wasmos.extra.fibonacci"] button').first().click();await page.waitForFunction(()=>WASM_OS_V31.graph().apps.some(x=>x.appId==='wasmos.extra.fibonacci'&&x.running));
- await page.locator('[data-package-id="wasmos.extra.fibonacci"]').getByRole('button',{name:'הסרה: Fibonacci benchmark'}).click();
+ await page.locator('[data-package-id="wasmos.extra.fibonacci"]').getByRole('button',{name:'הסרה: Fibonacci benchmark'}).press('Enter');
  await page.locator('[data-package-id="wasmos.extra.fibonacci"]').waitFor({state:'detached'});
  await page.waitForFunction(()=>!!window.__WASM_ARCHITECT_ASC__,undefined,{timeout:60000});
  const source=(await readFile('build/apps/browser.ts','utf8')).replace(/^  static (emitJson|load)\([^\n]+\n/gm,'');
  const result=await page.evaluate(async src=>{const b=await WASM_OS_V31.compileImportedSource(src);return {size:b.byteLength,valid:WebAssembly.validate(b)};},source);
  assert.ok(result.valid&&result.size>0);assert.deepEqual(packageRequests,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);console.log('Chromium: clean shell → base → provider → selected extra → offline reload → WASM launch/remove; offline Studio import/compile',result);
 }finally{await browser?.close();server.kill();}
+await import('./renderer-chrome.mjs');

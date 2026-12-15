@@ -1888,6 +1888,14 @@
     "asyncModel": "sync"
   },
   {
+    "name": "trust_anchor_distrust_after",
+    "local": "host_trust_anchor_distrust_after",
+    "declaration": "@external(\"host\", \"trust_anchor_distrust_after\") declare function host_trust_anchor_distrust_after(index:i32): f64;",
+    "category": "Public Trust Store",
+    "semantics": "Last permitted leaf notBefore (UTC milliseconds); 0 unrestricted; -1 unknown index. Legacy guests see unconstrained anchors only.",
+    "asyncModel": "sync"
+  },
+  {
     "name": "ct_log_count",
     "local": "host_ct_log_count",
     "declaration": "@external(\"host\", \"ct_log_count\") declare function host_ct_log_count(): i32;",

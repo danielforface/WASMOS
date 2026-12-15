@@ -33,16 +33,33 @@ test('all catalog apps are valid Wasm with only declared host calls',async()=>{
   for(const imp of WebAssembly.Module.imports(new WebAssembly.Module(binary)))assert.ok(imp.module==='host'?names.has(imp.name):imp.module==='env'&&['abort','seed'].includes(imp.name),id+': '+imp.module+'.'+imp.name);
  }
 });
-test('the conservative trust snapshot is internally consistent',async()=>{
+test('NSS server delegation and conditional issuance policy match the host and guest',async()=>{
  const roots=JSON.parse(await text('trust/roots.json')),blocked=JSON.parse(await text('trust/blocked-spki.json'));
  const legacy=JSON.parse(await text('trust/legacy-fingerprints.json'));
  assert.equal(legacy.length,121);assert.equal(roots.length,113);assert.equal(new Set(roots).size,roots.length);
  assert.deepEqual(JSON.parse(raw.match(/^const BLOCKED_SPKI_HEX:string\[\]=(.*);$/m)[1]),blocked);
- for(const s of roots){const x=new X509Certificate(Buffer.from(s,'base64'));assert.ok(legacy.some(l=>l.sha256===x.fingerprint256.replaceAll(':','')));assert.ok(!blocked.includes(createHash('sha256').update(x.publicKey.export({type:'spki',format:'der'})).digest('hex').toUpperCase()));}
+ const policy=JSON.parse(await text('trust/policy.json')),old=new Set(legacy.map(l=>l.sha256));
+ assert.equal(policy.filter(x=>!old.has(x.sha256)).length,4);
+ assert.equal(legacy.filter(l=>!policy.some(p=>p.sha256===l.sha256)).length,12);
+ const limited=policy.filter(p=>p.serverDistrustAfter);
+ assert.deepEqual(limited.map(p=>new Date(p.serverDistrustAfter).toISOString()).sort(),['2026-04-15T23:59:59.000Z','2026-08-06T07:01:00.000Z','2026-09-14T23:59:59.000Z','2026-11-16T23:59:59.000Z']);
+ assert.deepEqual(JSON.parse(raw.match(/^const TLS_ROOT_SHA256:string\[\]=(.*);$/m)[1]),policy.map(p=>p.sha256));
+ assert.deepEqual(JSON.parse(raw.match(/^const TLS_LIMIT_KEYS:string\[\]=(.*);$/m)[1]),limited.map(p=>p.spki));
+ assert.deepEqual(JSON.parse(raw.match(/^const TLS_LIMIT_MS:f64\[\]=(.*);$/m)[1]),limited.map(p=>p.serverDistrustAfter));
+ assert.deepEqual(JSON.parse(html.match(/^const WASM_OS_SERVER_LIMITS = Object.freeze\((.*)\);$/m)[1]),policy.map(p=>p.serverDistrustAfter));
+ for(const [i,s] of roots.entries()){
+   const x=new X509Certificate(Buffer.from(s,'base64'));
+   assert.equal(policy[i].sha256,x.fingerprint256.replaceAll(':',''));
+   const key=createHash('sha256').update(x.publicKey.export({type:'spki',format:'der'})).digest('hex').toUpperCase();
+   assert.equal(policy[i].spki,key);assert.ok(!blocked.includes(key));
+ }
+ for(const l of legacy)if(!policy.some(p=>p.sha256===l.sha256))assert.ok(blocked.includes(l.spki));
 });
 test('regression tests run inside the actual compiled guest, including UTF-8 ABI forwarding',async()=>{
  const extra=`
  export function sdkProbe():i32 {return OsService.emitJson(17,"שלום","✓");}
+ export function cutProbe(i:i32,d:f64):bool{return keyPermitsIssuance(TLS_LIMIT_KEYS[i],TLS_LIMIT_MS[i]+d);}
+ export function blockProbe(i:i32):bool{return keyPermitsIssuance(BLOCKED_SPKI_HEX[i],1);}
  export function loadProbe():i32 {return OsService.load(9,2,3,32,1.25);}
  export function noRoots():i32 {let c=new TlsConnection();c.phase=TLS_PHASE_CHAIN_VERIFY;c.certs.push(new CertificateInfo());tlsContinueChain(c);return !c.chainTrusted && c.phase==TLS_PHASE_FAILED ? 1:0;}
  export function finishPolicy(flags:i32):bool {let c=new TlsConnection();c.phase=TLS_PHASE_SERVER_FLIGHT;c.eeSeen=(flags&1)!=0;c.chainTrusted=(flags&2)!=0;c.signatureChecked=(flags&4)!=0;c.resumed=(flags&8)!=0;c.policyUntil=(flags&16)!=0?101:99;return tlsMayFinish(c);}
@@ -57,5 +74,7 @@ test('regression tests run inside the actual compiled guest, including UTF-8 ABI
  imports.host.svc_set_load=(...v)=>{assert.deepEqual(v,[9,2,3,32,1.25]);seen++;return 12};
  instance=await WebAssembly.instantiate(mod,imports);const e=instance.exports;
  assert.equal(e.sdkProbe(),-7);assert.equal(e.loadProbe(),12);assert.equal(seen,2);assert.equal(e.noRoots(),1);
+ for(let i=0;i<4;i++)for(const d of [-1000,0,1000])assert.equal(!!e.cutProbe(i,d),d<=0);
+ for(let i=0;i<24;i++)assert.equal(e.blockProbe(i),0);
  for(let i=0;i<32;i++)assert.equal(!!e.finishPolicy(i),!!(i&1)&&!!(i&16)&&(!!(i&8)||(i&6)===6),'flags '+i);
 });

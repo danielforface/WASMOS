@@ -37,6 +37,7 @@ func (d *deadline) get() (time.Time, <-chan struct{}) {
 
 type Port struct {
 	local, remote netip.AddrPort
+	peerLock      sync.RWMutex
 	in, out       chan []byte
 	done          chan struct{}
 	once          sync.Once
@@ -52,8 +53,31 @@ func NewPort(local, remote netip.AddrPort) (*Port, error) {
 	}
 	return &Port{local: local, remote: remote, in: make(chan []byte, QueueDepth), out: make(chan []byte, QueueDepth), done: make(chan struct{}), rd: deadline{changed: make(chan struct{})}, wd: deadline{changed: make(chan struct{})}}, nil
 }
+
+// An offer may be gathered before there is a remote candidate. Until the
+// trusted broker supplies a peer, this port cannot receive OR send a packet.
+func NewOfferPort(local netip.AddrPort) (*Port, error) {
+	if !validAddr(local) || !local.Addr().Is4() {
+		return nil, ErrPeer
+	}
+	return &Port{local: local, in: make(chan []byte, QueueDepth), out: make(chan []byte, QueueDepth), done: make(chan struct{}), rd: deadline{changed: make(chan struct{})}, wd: deadline{changed: make(chan struct{})}}, nil
+}
+func (p *Port) BindPeer(a netip.AddrPort) error {
+	p.peerLock.Lock()
+	defer p.peerLock.Unlock()
+	if p.remote.IsValid() || !validAddr(a) || !a.Addr().Is4() {
+		return ErrPeer
+	}
+	p.remote = a
+	return nil
+}
+func (p *Port) endpoint() netip.AddrPort {
+	p.peerLock.RLock()
+	defer p.peerLock.RUnlock()
+	return p.remote
+}
 func (p *Port) LocalAddr() net.Addr                { return net.UDPAddrFromAddrPort(p.local) }
-func (p *Port) PeerAddr() *net.UDPAddr             { return net.UDPAddrFromAddrPort(p.remote) }
+func (p *Port) PeerAddr() *net.UDPAddr             { return net.UDPAddrFromAddrPort(p.endpoint()) }
 func (p *Port) Close() error                       { p.once.Do(func() { close(p.done) }); return nil }
 func (p *Port) SetDeadline(t time.Time) error      { p.rd.set(t); p.wd.set(t); return nil }
 func (p *Port) SetReadDeadline(t time.Time) error  { p.rd.set(t); return nil }
@@ -61,7 +85,7 @@ func (p *Port) SetWriteDeadline(t time.Time) error { p.wd.set(t); return nil }
 
 // Feed and Drain are non-blocking and preserve both ownership and packet boundaries.
 func (p *Port) Feed(from netip.AddrPort, b []byte) error {
-	if from != p.remote {
+	if !validAddr(from) || from != p.endpoint() {
 		return ErrPeer
 	}
 	if len(b) == 0 || len(b) > MaxDatagram {
@@ -126,7 +150,7 @@ func (p *Port) ReadFrom(b []byte) (int, net.Addr, error) {
 }
 func (p *Port) WriteTo(b []byte, a net.Addr) (int, error) {
 	u, ok := a.(*net.UDPAddr)
-	if !ok || u.AddrPort() != p.remote {
+	if !ok || u == nil || !validAddr(u.AddrPort()) || u.AddrPort() != p.endpoint() {
 		return 0, ErrPeer
 	}
 	if len(b) == 0 || len(b) > MaxDatagram {

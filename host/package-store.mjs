@@ -1,6 +1,7 @@
 /* Generic official-repository protocol. No app IDs, assets or manifests in the OS. */
 const PACKAGE_REF = 'https://api.github.com/repos/danielforface/WASMOS/git/ref/heads/main';
 const PACKAGE_RAW = 'https://raw.githubusercontent.com/danielforface/WASMOS/';
+const PACKAGE_RELEASE_REVISION = '';
 const PACKAGE_FORMATS = Object.freeze({assemblyscript:'ts',panel:'html',wasm:'wasm'});
 const PACKAGE_CAPS = new Set(['service','graph','files','camera','microphone','wasm','manage']);
 const packageHex = b => Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
@@ -67,8 +68,12 @@ export class OfficialPackageStore{
   restore(){return this.serial(async()=>{const rows=await this.db.all(),keep=new Map(),warnings=[];for(const record of rows){try{const p=validatePackage(record);pkgAssert(pkgRef.test(record.revision),'invalid cached commit');await verifyPackageBytes(p,record.payload);keep.set(p.id,{...p,payload:record.payload,revision:record.revision});}catch(e){warnings.push(String(e.message));}}this.records=keep;return warnings;});}
   async catalog(){
     const json=async(url,max)=>JSON.parse(packageText(await packageBytes(this.fetcher,url,max)));
-    const ref=await json(PACKAGE_REF,32768),rev=ref?.object?.sha;
-    pkgAssert(ref.ref==='refs/heads/main' && ref.object.type==='commit' && typeof rev==='string' && pkgRef.test(rev),'invalid official branch reference');
+    let rev=PACKAGE_RELEASE_REVISION;
+    if(!rev){
+      const ref=await json(PACKAGE_REF,32768);rev=ref?.object?.sha;
+      pkgAssert(ref?.ref==='refs/heads/main' && ref.object?.type==='commit','invalid official branch reference');
+    }
+    pkgAssert(typeof rev==='string' && pkgRef.test(rev),'invalid official branch reference');
     const entries=validatePackageCatalog(await json(PACKAGE_RAW+rev+'/packages/catalog.json',256*1024));
     return {revision:rev,entries};
   }

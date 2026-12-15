@@ -34,7 +34,7 @@ export function computeMandelbrot(zoom: f64, offsetX: f64, offsetY: f64): i32 {
       pixels[idx+3] = 255;
     }
   }
-  return pixels.dataStart;
+  return <i32>pixels.dataStart;
 }
 export function getWidth():i32{return WIDTH;}
 export function getHeight():i32{return HEIGHT;}

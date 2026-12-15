@@ -25,4 +25,52 @@ try{browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr
      await new Promise(r=>setTimeout(r,3));
    }return {msg,count,heartbeats};}finally{clearInterval(timer);ctl.abort();a.close();b.close();}
  });assert.equal(result.msg,'from Chromium Worker');assert.ok(result.count>0&&result.heartbeats>0);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);console.log(result);
+ // Real page objects -> permission broker -> two isolated WASI workers.
+ // Only the consent UI and UDP carrier are simulated. No Internet required.
+ for(const source of ['packet-session','packet-api']){
+   const js=await readFile(new URL('../host/'+source+'.mjs',import.meta.url),'utf8');
+   await page.addScriptTag({content:js.replace(/^export /gm,'')});
+ }
+ const integration=await page.evaluate(async()=>{
+   const {PacketWorkerSession}=await import('/packet-worker/worker-session.mjs');
+   const mod=await WebAssembly.compileStreaming(fetch('/packet-engine.wasm'));
+   const token='test',q=[[],[],[]],ports=['','192.0.2.20:4300','192.0.2.21:4301'],closed=[],bound=[];
+   let reject,resolve,packets=0;
+   const done=new Promise((r,j)=>{resolve=r;reject=j;});
+   const timer=setTimeout(()=>reject(Error('RTC profile timed out')),20000);
+   const broker=new DocumentPackets({
+     origin:'https://app.example',token,approve:async()=>true,
+     openWorker:(cfg,signal)=>PacketWorkerSession.open(mod,cfg,{signal}),
+     invoke:async(op,{id,packets:out,remote})=>{
+       switch(op){
+         case 'packet_open':return {local:ports[id],remote:''};
+         case 'packet_bind':if(remote!==ports[3-id])throw Error('Wrong peer');bound.push(id);return;
+         case 'packet_exchange':q[3-id].push(...out);packets+=out.length;return q[id].splice(0,64);
+         case 'packet_close':closed.push(id);return;
+         default:throw Error(op);
+       }
+     },
+     notify(socketId,event){
+       if(event.type==='error')reject(Error(event.text));
+       postMessage({__wasmosPacket:token,socketId,event},location.origin);
+     }
+   });
+   installPacketAPIs(token,(op,m)=>broker.handle(m));
+   const a=new RTCPeerConnection(),b=new RTCPeerConnection(),c=a.createDataChannel('roundtrip');
+   c.onopen=()=>c.send('WASM שלום');
+   b.ondatachannel=({channel})=>{channel.onmessage=({data})=>channel.send(new TextEncoder().encode(data));};
+   c.onmessage=({data})=>resolve(new TextDecoder().decode(data));
+   async function negotiate(){
+     const offer=await a.createOffer();
+     if(packetCandidate(offer.sdp)!==ports[1])throw Error('Incorrect offer binding');
+     await a.setLocalDescription(offer);await b.setRemoteDescription(offer);
+     const answer=await b.createAnswer();await b.setLocalDescription(answer);await a.setRemoteDescription(answer);
+   }
+   negotiate().catch(reject);
+   try{const message=await done;a.close();b.close();return {message,packets,closed:closed.sort(),bound:bound.sort()};}
+   finally{broker.close();clearTimeout(timer);}
+ });
+ assert.equal(integration.message,'WASM שלום');assert.ok(integration.packets>0);
+ assert.deepEqual(integration.bound,[1,2]);assert.deepEqual(integration.closed,[1,2]);
+ assert.deepEqual(errors,[]);assert.deepEqual(external,[]);console.log(integration);
 }finally{await browser?.close();server.close();}

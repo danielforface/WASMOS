@@ -1,11 +1,11 @@
 # Source inventory
 
-The active Studio is the ABI 6 source with 269 unique host calls. The later-numbered “(33)” export carried an older ABI and was not substituted for it. The original embedded system-browser capsule predated the standalone browser; the active browser is now a separately installed package, not a compiled-in capsule. See [the catalog](../packages/catalog.json) and [package authoring](packages.md).
+The active Studio is the ABI 6 source with 270 unique host calls (269 in the original export, plus the server issuance limit). The later-numbered “(33)” export carried an older ABI and was not substituted for it. The original embedded system-browser capsule predated the standalone browser; the active browser is now a separately installed package, not a compiled-in capsule. See [the catalog](../packages/catalog.json) and [package authoring](packages.md).
 
 | Recovered source | Repository | Notes |
 | --- | --- | --- |
 | wasm_architect_studio.html | host/, sdk/, trust/ | Studio, generic service fabric; 11 former desktop apps moved to packages/base and 6 examples to packages/extra |
-| app_SYSTEM_BROWSER_V1_PACKET_OWNED_1_4_.ts | packages/base/browser | Browser 6.0 family; its application publishes the web services |
+| app_SYSTEM_BROWSER_V1_PACKET_OWNED_1_4_.ts | packages/base/browser | Browser 6.2.0; its application publishes the web services |
 | app_INFERENCE_V2_5_EXTREME_SERVICE_GGUF.ts | packages/extra/inference | Local inference and service, standalone GGUF model needed |
 | app_FLY_3_EMBODIED_AUTONOMY.ts; FLY_WASM_V1/2 archives | packages/extra/fly | Authoritative CPU/SIMD path; removed an optional mirror import that only existed in an older GPU host. Data converter, format, source and license in data/. |
 | rtsp_raw_tcp_controller.ts | packages/extra/rtsp | RTSP session and H.264 depacketization, not the WebRTC transport |

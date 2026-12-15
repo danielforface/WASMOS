@@ -1,5 +1,6 @@
 import {readFile,writeFile,cp,mkdir} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
+import {X509Certificate} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {stripAutoSdk,withSdk} from '../sdk/source.mjs';
 process.chdir(fileURLToPath(new URL('..',import.meta.url)));
@@ -9,9 +10,19 @@ const [abi,helpers,roots]=await Promise.all([json('sdk/host-abi.json'),read('sdk
 if (new Set(abi.map(x=>x.name)).size!==abi.length) throw Error('Duplicate Host ABI names');
 const sdk=['// --- WASM ARCHITECT STUDIO AUTO-INJECTED STDLIB START ---',...abi.map(x=>x.declaration),helpers.trimEnd(),'// --- WASM ARCHITECT STUDIO AUTO-INJECTED STDLIB END ---',''].join('\n');
 const imports={assemblyscript:'./vendor/assemblyscript.js','assemblyscript/asc':'./vendor/asc.js',binaryen:'./vendor/binaryen.js',long:'./vendor/long.js'};
-const runtime=(await Promise.all(['host/package-store.mjs','host/package-panel.js','host/package-ui.js'].map(read))).join('\n').replace(/^export /gm,'');
+const revision=process.env.WASMOS_CATALOG_REVISION||'';
+if(revision&&!/^[a-f0-9]{40}$/.test(revision))throw Error('WASMOS_CATALOG_REVISION requires a full, lowercase Git commit ID');
+const runtime=(await Promise.all(['host/package-store.mjs','host/package-panel.js','host/package-ui.js','host/packet-session.mjs','host/packet-api.mjs'].map(read))).join('\n').replace(/^export /gm,'')
+  .replace("const PACKAGE_RELEASE_REVISION = '';", "const PACKAGE_RELEASE_REVISION = '"+revision+"';");
 const slots={HOST_ABI:JSON.stringify(abi),SDK_STRING:JSON.stringify(sdk),ROOTS:JSON.stringify(roots),PACKAGE_RUNTIME:runtime,SDK_SOURCE_FUNCTIONS:stripAutoSdk.toString()+'\n'+withSdk.toString(),COMPILER_IMPORTMAP:'<script type="importmap">'+JSON.stringify({imports})+'</script>'};
 const template=await read('host/studio.template.html');
+const policies=await json('trust/policy.json');
+if(!roots.length||policies.length!==roots.length)throw Error('Missing trust metadata');
+slots.ROOT_LIMITS=JSON.stringify(policies.map((p,i)=>{
+  const x=new X509Certificate(Buffer.from(roots[i],'base64'));
+  if(p.sha256!==x.fingerprint256.replaceAll(':','')||!Number.isSafeInteger(p.serverDistrustAfter)||p.serverDistrustAfter<0)throw Error('Invalid root policy #'+i);
+  return p.serverDistrustAfter;
+}));
 for(const key of Object.keys(slots))if(template.split('@@'+key+'@@').length!==2)throw Error('Missing/duplicate host slot: '+key);
 const html=template.replace(/@@([A-Z_0-9]+)@@/g,(_,k)=>{if(!(k in slots))throw Error(k);return slots[k]});
 await mkdir('dist/shell/vendor',{recursive:true});

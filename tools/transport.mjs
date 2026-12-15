@@ -11,7 +11,11 @@ for(const file of ['worker.mjs','driver.mjs','worker-session.mjs','worker-protoc
 const dep=new URL('../node_modules/@bjorn3/browser_wasi_shim/',import.meta.url);
 cpSync(new URL('dist/',dep),new URL('wasi/',worker),{recursive:true});
 for(const name of ['LICENSE-APACHE','LICENSE-MIT'])copyFileSync(new URL(name,dep),new URL(name,worker));
+const bundle=new URL('../dist/shell/vendor/packets/',import.meta.url);
+cpSync(worker,bundle,{recursive:true});
+copyFileSync(new URL('../dist/packet-engine.wasm',import.meta.url),new URL('engine.wasm',bundle));
 if(process.argv.includes('--test')){
+ run(go,['-C','../trust','test','-count=1','./...']);
  run(go,['test','-count=1','-timeout','60s','./...']);
  run(go,['test','-c','-o','../build/transport-tests.wasm'],true);
  run(process.execPath,['run-wasi.mjs','../build/transport-tests.wasm','-test.v','-test.timeout=60s']);

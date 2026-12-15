@@ -68,7 +68,7 @@ export function renderFrame(): i32 {
     }
   }
 
-  return pixels.dataStart; // Return WASM memory offset
+  return <i32>pixels.dataStart; // Return WASM memory offset
 }
 export function getWidth():i32{return WIDTH;}
 export function getHeight():i32{return HEIGHT;}

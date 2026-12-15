@@ -24,7 +24,13 @@ Open **http://127.0.0.1:4173**. A clean desktop knows no application IDs. Choose
 | Browser TLS trust | trust/; pinned NSS data, a conservative set of TLS anchors and blocked intermediate public keys |
 | Packet-owned WebTransport / WebRTC engine | [Transport profile and integration boundary](transport/README.md); `npm run transport:test` |
 
-**Developer preview, not a production browser.** HTTP/2 and web services in the browser are separate from the new protocol guest. Full website-level `WebTransport` and `RTCPeerConnection` are not enabled. See [security boundaries](SECURITY.md) before running untrusted apps or visiting sites with private data.
+**Developer preview, not a production browser.** The desktop supports an opt-in same-origin WebTransport and direct WebRTC DataChannel profile. This is not full JSEP, media capture, NAT traversal or Chrome compatibility. See [security boundaries](SECURITY.md) and the [NSS trust delta](trust/DELTA.md).
+
+### Build the packet-enabled desktop
+
+Run `npm run transport:test` with Go 1.26+ before packaging the desktop. It copies the worker and reactor into `dist/shell/vendor/packets/`. Run `node tools/transport-chrome.mjs` and `npm run test:studio` with CHROME_PATH pointing to Chromium. The renderer test uses a local substitute for native IPC; the Windows runner separately tests native UDP and initial asset handling. Use `npm run desktop:build` to build the desktop. A plain web server has no native packet provider.
+
+Before merging the catalog to main, or to publish a reproducible preview, set `WASMOS_CATALOG_REVISION` to a reviewed **full 40-character commit SHA** in this repository when building. Build the shell again after changing the pin. A pinned build will not follow newer packages until replaced. See [release procedure](docs/release.md).
 
 ## הפעלה בקצרה
 

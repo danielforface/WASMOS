@@ -1,7 +1,7 @@
 {
   "id": "wasmos.extra.mandelbrot",
   "name": "Mandelbrot",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "format": "assemblyscript",
   "capabilities": [],
   "services": []

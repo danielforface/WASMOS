@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod packets;
+use base64::Engine;
 use std::collections::HashMap;
 use std::net::TcpListener as StdTcpListener;
 use std::sync::{
@@ -21,6 +23,37 @@ struct BridgeAsset {
     bytes: Vec<u8>,
 }
 
+#[derive(serde::Deserialize)]
+struct InitialAsset {
+    mime: String,
+    data: String,
+}
+
+fn stage_assets(label: &str, token: &str, html: String, initial: Vec<InitialAsset>)
+    -> Result<(Vec<u8>, HashMap<String, BridgeAsset>), String>
+{
+    if initial.len() > 4096 || html.len() > RENDERER_DOCUMENT_LIMIT {
+        return Err("oversized initial document".into());
+    }
+    let mut assets = HashMap::new();
+    let mut remaining = RENDERER_ASSET_LIMIT;
+    for (index, asset) in initial.into_iter().enumerate() {
+        if asset.mime.len() > 128 || !asset.mime.contains('/') ||
+           !asset.mime.bytes().all(|b| b.is_ascii_alphanumeric() || b"/.+_-".contains(&b)) ||
+           asset.data.len() > remaining.div_ceil(3) * 4 {
+            return Err("invalid initial asset".into());
+        }
+        let bytes = base64::engine::general_purpose::STANDARD.decode(asset.data)
+            .map_err(|_|"invalid asset encoding")?;
+        remaining = remaining.checked_sub(bytes.len()).ok_or("initial asset budget exceeded")?;
+        assets.insert(format!("p-{index}"), BridgeAsset { content_type: asset.mime, bytes });
+    }
+    let prefix = format!("http://{label}.localhost:{RENDERER_BRIDGE_PORT}/__wasmos__/{token}/asset/");
+    let rendered = html.replace(&format!("wasmos-asset:{token}/"), &prefix).into_bytes();
+    if rendered.len() > RENDERER_DOCUMENT_LIMIT { return Err("oversized rendered document".into()); }
+    Ok((rendered, assets))
+}
+
 #[derive(Clone)]
 struct BridgeDocument {
     target_origin: String,
@@ -35,9 +68,21 @@ struct SocketControl {
 }
 
 struct AppState {
+    packets: packets::Ports,
     tcp_sockets: Arc<Mutex<HashMap<u32, SocketControl>>>,
     udp_sockets: Arc<Mutex<HashMap<u32, SocketControl>>>,
     renderer_documents: Arc<RwLock<HashMap<String, BridgeDocument>>>,
+}
+
+#[test]
+fn initial_assets_belong_to_the_document() {
+    let (page, assets) = stage_assets("o-test", "token", "wasmos-asset:token/p-0".into(),
+        vec![InitialAsset { mime:"text/javascript".into(),data:"AQI=".into() }]).unwrap();
+    assert_eq!(String::from_utf8(page).unwrap(),
+        "http://o-test.localhost:37121/__wasmos__/token/asset/p-0");
+    assert_eq!(assets["p-0"].bytes, vec![1,2]);
+    assert!(stage_assets("o-test", "token", String::new(),
+        vec![InitialAsset { mime:"text/plain\r\nx:1".into(),data:String::new() }]).is_err());
 }
 
 fn stable_origin_label(origin: &str) -> String {
@@ -222,7 +267,8 @@ async fn renderer_origin_publish(
     state: State<'_, AppState>,
     target_origin: String,
     token: String,
-    html: Vec<u8>,
+    html: String,
+    initial_assets: Vec<InitialAsset>,
 ) -> Result<String, String> {
     if !(target_origin.starts_with("https://") || target_origin.starts_with("http://")) {
         return Err("renderer target origin must be HTTP(S)".to_string());
@@ -232,12 +278,13 @@ async fn renderer_origin_publish(
     }
     let label = stable_origin_label(&target_origin);
     let key = bridge_key(&label, &token);
+    let (html, assets) = stage_assets(&label, &token, html, initial_assets)?;
     state.renderer_documents.write().await.insert(
         key,
         BridgeDocument {
             target_origin,
             html,
-            assets: HashMap::new(),
+            assets,
         },
     );
     Ok(format!(
@@ -268,6 +315,10 @@ async fn renderer_origin_publish_asset(
     let document = records
         .get_mut(&key)
         .ok_or_else(|| "renderer document is not published".to_string())?;
+    if !asset_key.starts_with("sw-") || document.assets.len() >= 4224 ||
+        document.assets.values().map(|a|a.bytes.len()).sum::<usize>() + bytes.len() > RENDERER_ASSET_LIMIT {
+        return Err("invalid worker key or asset budget exceeded".into());
+    }
     document.assets.insert(
         asset_key.clone(),
         BridgeAsset {
@@ -292,6 +343,7 @@ async fn renderer_origin_remove(
         .write()
         .await
         .remove(&bridge_key(&label, &token));
+    packets::revoke(&state, &bridge_key(&label, &token)).await;
     Ok(())
 }
 
@@ -547,6 +599,7 @@ fn main() {
     let renderer_documents = Arc::new(RwLock::new(HashMap::new()));
     tauri::Builder::default()
         .manage(AppState {
+            packets: Default::default(),
             tcp_sockets: Arc::new(Mutex::new(HashMap::new())),
             udp_sockets: Arc::new(Mutex::new(HashMap::new())),
             renderer_documents: Arc::clone(&renderer_documents),
@@ -563,7 +616,9 @@ fn main() {
             open_devtools,
             renderer_origin_publish,
             renderer_origin_publish_asset,
-            renderer_origin_remove
+            renderer_origin_remove,
+            packets::packet_open, packets::packet_bind,
+            packets::packet_exchange, packets::packet_close
         ])
         .run(tauri::generate_context!())
         .expect("Error while running Tauri application");
