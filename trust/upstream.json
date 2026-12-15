@@ -1,0 +1,15 @@
+{
+  "nss": {
+    "tag": "NSS_3_135_RTM",
+    "url": "https://raw.githubusercontent.com/mozilla/nss/NSS_3_135_RTM/lib/ckfw/builtins/certdata.txt",
+    "sha256": "6D177E33AB54B338EDFEE24DC3868585833636716A320A725137AB4A15927292",
+    "tlsRoots": 113,
+    "conditional": 4
+  },
+  "incident": {
+    "source": "https://bugzilla.mozilla.org/show_bug.cgi?id=2083449",
+    "url": "https://groups.google.com/a/mozilla.org/group/dev-security-policy/attach/ebe6751f7ad1/impacted-intermediates.json?part=0.1",
+    "sha256": "F67B3ABE9B4879F4E91874ED041BECCD71257F1DB41C588C724CCF12AA90C59E"
+  },
+  "profile": "NSS server delegators, per-anchor issuance cutoffs, plus incident and retired SPKI exclusions. Legacy guests receive only unconstrained anchors. Not a Firefox policy clone."
+}

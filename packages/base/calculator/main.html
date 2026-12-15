@@ -1,0 +1,68 @@
+<style>
+:root{--accent:#414fbc}.split{direction:ltr;grid-template-columns:minmax(350px,1.6fr) minmax(195px,1fr)}
+#display{background:#16234a;color:white;border-radius:14px;padding:14px 18px;display:grid;gap:4px}
+#expr{background:transparent;border:0;padding:2px;color:#c8d7ff;font:17px/1.5 var(--mono);text-align:right;width:100%}
+#answer{font-size:34px;text-align:right;line-height:1.25;overflow-wrap:anywhere;min-height:44px}
+#keys{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}#keys button{font:600 17px/1.4 var(--mono);padding:10px 4px}
+#keys button.fn{font-size:14px;background:#e9edfa;border-color:transparent}.list{max-height:calc(100dvh - 162px)}.item{display:block;text-align:right}
+@media(max-width:640px){.split{grid-template-columns:1fr}}
+</style>
+<header><div><span class="tag">Scientific / RAD</span><h1>מחשבון מדעי</h1></div><span class="pill dot" id="status">מפרסם שירות…</span></header>
+<main class="split">
+<section class="stack"><div id="display"><input id="expr" aria-label="ביטוי" placeholder="(12 + 3) × 4" maxlength="512" autocomplete="off" autofocus><output id="answer">0</output></div>
+<div id="keys"></div></section>
+<section class="sheet" dir="rtl"><div class="between pad rule"><h2>היסטוריה</h2><button class="ghost compact" id="clear">ניקוי</button></div><div id="history" class="list" dir="ltr"></div></section>
+</main>
+<script data-provider>
+function calculate(input){
+ const s=String(input??'').replaceAll('×','*').replaceAll('÷','/').replaceAll('−','-').replaceAll('π','pi').replace(/\s+/g,'');
+ if(!s.length||s.length>512)throw Error('נדרש ביטוי עד 512 תווים');let i=0;
+ function group(){if(s[i++]!=='(')throw Error('נדרש סוגר פותח');const n=sum();if(s[i++]!==')')throw Error('חסר סוגר');return n;}
+ function atom(){
+   if(s[i]==='(')return group();
+   const fn=s.slice(i).match(/^(sqrt|cos|sin|tan|log|ln|abs|pi|e)/);
+   if(fn){const name=fn[0];i+=name.length;if(name==='pi')return Math.PI;if(name==='e')return Math.E;
+     return ({sqrt:Math.sqrt,cos:Math.cos,sin:Math.sin,tan:Math.tan,log:Math.log10,ln:Math.log,abs:Math.abs})[name](group());}
+   const match=s.slice(i).match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/);if(!match)throw Error('מספר חסר');i+=match[0].length;return Number(match[0]);
+ }
+ function pow(){const n=atom();if(s[i]==='^'){i++;return n**signed();}return n;}
+ function signed(){if(s[i]==='-'){i++;return -signed();}if(s[i]==='+'){i++;return signed();}return pow();}
+ function product(){let n=signed();while(i<s.length&&'*/%'.includes(s[i])){const op=s[i++],b=signed();n=op==='*'?n*b:op==='/'?n/b:n%b;}return n;}
+ function sum(){let n=product();while(i<s.length&&'+-'.includes(s[i])){const op=s[i++],b=product();n=op==='+'?n+b:n-b;}return n;}
+ const n=sum();if(i!==s.length||!Number.isFinite(n))throw Error('ביטוי לא תקין או תוצאה לא סופית');return n;
+}
+const mathReady=wasmos.provide('os.math',(method,v)=>({ok:true,result:calculate(v.expression)}));
+</script>
+<script>
+const {$,el,button,run}=wasmos.ui,expr=$('#expr'),answer=$('#answer');
+let entries=[];
+function render(){
+ const list=$('#history');list.replaceChildren();
+ if(!entries.length)list.append(el('p','empty','כאן יופיעו החישובים שלך'));
+ for(const [text,n] of entries){
+   const b=button('',()=>{expr.value=text;answer.textContent=n;expr.focus();},'item');b.append(el('small','mono',text),el('strong','mono','= '+n));list.append(b);
+ }
+}
+function persist(){render();return wasmos.call('prefs',{entries});}
+function solve(){
+ const text=expr.value;
+ try{const n=calculate(text);answer.textContent=n;entries.unshift([text,n]);entries=entries.slice(0,20);return persist();}
+ catch(e){answer.textContent='—';wasmos.ui.note(e.message,true);}
+}
+function key(k){
+ expr.focus();
+ if(k==='=')return solve();
+ if(k==='AC'){expr.value='';answer.textContent='0';return;}
+ const a=expr.selectionStart,b=expr.selectionEnd;
+ if(k==='⌫')expr.setRangeText('',a===b?Math.max(0,a-1):a,b,'end');
+ else{const v=k==='mod'?'%':/^[a-z]+$/.test(k)?k+'(':k;if(expr.value.length+v.length-(b-a)<=512)expr.setRangeText(v,a,b,'end');}
+ preview();
+}
+function preview(){try{answer.textContent=expr.value?calculate(expr.value):'0';}catch{answer.textContent='…';}}
+for(const [i,k] of 'sin cos tan log ln AC ( ) mod ⌫ 7 8 9 ÷ sqrt 4 5 6 × ^ 1 2 3 − π 0 . abs + ='.split(' ').entries()){
+ const b=button(k,()=>key(k),i<5?'fn':k==='='?'primary':/^[0-9.]$/.test(k)?'':k==='AC'?'danger':'tint');if(k==='mod')b.title='שארית חלוקה';$('#keys').append(b);
+}
+expr.oninput=preview;expr.onkeydown=run(e=>{if(e.key==='Escape')key('AC');if(e.key==='Enter'&&!e.isComposing)return solve();});
+$('#clear').onclick=run(()=>{entries=[];return persist();});
+run(async()=>{await mathReady;$('#status').textContent='os.math';$('#status').classList.add('ok');const data=await wasmos.call('prefs');entries=data.entries||[];render();})();
+</script>

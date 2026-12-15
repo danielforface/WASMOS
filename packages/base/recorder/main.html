@@ -1,0 +1,46 @@
+<style>
+:root{--accent:#b32d51}.surface{padding:26px 18px;border-radius:18px;background:#221b34;color:white;text-align:center}
+#elapsed{font:500 39px var(--mono);letter-spacing:-1px}#level{color:#ffc2cf;display:block}
+#bars{display:flex;direction:ltr;align-items:center;gap:3px;height:103px;padding:7px 0}
+#bars i{flex:1;height:3px;background:#ec91ad;border-radius:3px}
+audio{width:100%;height:38px}.list{max-height:calc(100dvh - 158px)}.split{grid-template-columns:1fr 1fr}
+@media(max-width:600px){.split{grid-template-columns:1fr}}
+</style>
+<header><div><span class="tag">Studio / Audio</span><h1>רשמקול</h1></div><span class="pill dot muted" id="state">מוכן</span></header>
+<main class="split">
+<div class="stack">
+<section class="surface"><output id="elapsed">00:00:00</output><div id="bars" aria-hidden="true"></div><small id="level" dir="ltr">— dBFS</small></section>
+<div class="card"><h2>הקלטה מקומית</h2><p class="sub">בחרו ״התחל הקלטה״ בסרגל העליון. לאחר העצירה תוכלו להאזין, לבחור שם ולשמור בתיקייה המשותפת. עד 16 MiB להקלטה.</p></div>
+</div>
+<section class="sheet"><div class="pad rule between"><h2>הקלטות בחלון זה</h2><small>שמרו לפני סגירה</small></div><div class="list" id="clips"><p class="empty">ההקלטה הראשונה תופיע כאן</p></div></section>
+</main>
+<script>
+const {$,el,button,save,size}=wasmos.ui,bars=$('#bars'),clips=$('#clips');
+let start=0,total=0,state='idle';
+for(let i=0;i<60;i++)bars.append(el('i'));
+function duration(){return total+(start?performance.now()-start:0);}
+setInterval(()=>{$('#elapsed').textContent=new Date(duration()).toISOString().slice(11,19);},200);
+function clip(blob){
+ const ext=blob.type.includes('mp4')?'m4a':blob.type.includes('ogg')?'ogg':'webm';
+ const row=el('section','stack pad rule'),name=el('input'),player=el('audio'),controls=el('div','tools');
+ player.controls=true;player.src=URL.createObjectURL(blob);
+ name.value='recording-'+Date.now();name.dir='auto';name.maxLength=120;name.setAttribute('aria-label','שם ההקלטה');
+ const file=()=>name.value.trim()+'.'+ext;
+ controls.append(button('שמירה',()=>save(blob,file()),'primary'),button('הורדה',()=>save(blob,file(),true)),button('הסרה',()=>{
+   player.pause();URL.revokeObjectURL(player.src);row.remove();if(!clips.children.length)clips.append(el('p','empty','אין הקלטות'));
+ },'ghost'));
+ clips.querySelector('p.empty')?.remove();row.append(name,player,el('small','mono',ext.toUpperCase()+' · '+size(blob.size)),controls);clips.prepend(row);
+}
+addEventListener('package-media',({detail:m})=>{
+ if(m.type==='state'){
+   total=duration();start=0;
+   if(m.state==='live'){if(state!=='paused'){total=0;for(const b of bars.children)b.style.height='3px';}start=performance.now();}
+   state=m.state;$('#state').textContent=m.message||({live:'מקליט',paused:'מושהה',starting:'מתחבר…',idle:'מוכן'})[state];
+   $('#state').className='pill dot '+(state==='live'?'':'muted');
+   $('#level').textContent='— dBFS';
+ }else if(m.type==='level'){
+   const db=Math.max(-80,20*Math.log10(m.rms||.00001));$('#level').textContent=db.toFixed(1)+' dBFS';
+   const b=bars.firstElementChild;b.style.height=(3+Math.min(80,80+db))+'px';bars.append(b);
+ }else if(m.type==='audio')clip(m.blob);
+});
+</script>

@@ -1,0 +1,71 @@
+<style>
+:root{--accent:#2259aa}
+.face{text-align:center;background:#122a50;color:white;border-radius:18px;padding:24px 12px 16px}
+#dial{width:min(226px,70%);margin:0 auto;display:block}
+time{display:block;font:500 34px/1.6 var(--mono);letter-spacing:1px;direction:ltr}
+#date{color:#c6ddff;margin-bottom:18px}select{background:#223e67;color:white;border-color:#476285;font-size:13px}
+.split{grid-template-columns:minmax(220px,1fr) minmax(268px,1.18fr)}output{display:block;direction:ltr;font:500 32px/1.35 var(--mono);letter-spacing:-1px}#laps{max-height:88px;overflow:auto}
+#seconds{width:95px}.card{padding:20px}
+@media(max-width:590px){.split{grid-template-columns:1fr}#dial{width:150px}}
+</style>
+<header><div><span class="tag">Time / local & world</span><h1>מרכז הזמן</h1></div><span id="zone" class="pill"></span></header>
+<main class="split">
+<section class="face"><canvas id="dial" width="500" height="500" aria-hidden="true"></canvas><time></time><p id="date"></p><select id="zones" dir="ltr" aria-label="אזור זמן"></select></section>
+<div class="stack">
+<section class="card stack"><h2>שעון עצר</h2><output id="elapsed">00:00:00.00</output>
+<div class="tools"><button class="primary" id="start">התחלה</button><button id="lap" disabled>הקפה</button><button id="reset">איפוס</button></div><div id="laps"></div></section>
+<section class="card stack"><div class="between"><h2>ספירה לאחור</h2><label><input id="seconds" type="number" min="1" max="86400" value="60"> שניות</label></div>
+<output id="left"></output><div class="track"><i id="progress"></i></div>
+<div class="tools"><button class="primary" id="timer">הפעלה</button><button id="cancel">איפוס</button><small id="message" role="status"></small></div></section>
+</div></main>
+<script data-provider>
+wasmos.provide('os.time',()=>({ok:true,epochMs:Date.now(),iso:new Date().toISOString(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone}));
+</script>
+<script>
+const {$,run,el}=wasmos.ui,ctx=$('#dial').getContext('2d'),zones=$('#zones'),local=Intl.DateTimeFormat().resolvedOptions().timeZone;
+let zone=local,start=null,total=0,laps=0,deadline=0,remaining=0,lengthMs=0,last='';
+for(const z of new Set([local,'Asia/Jerusalem','Europe/London','America/New_York','Asia/Tokyo',...(Intl.supportedValuesOf?.('timeZone')||[])]))zones.add(new Option(z===local?z+' · local':z,z));
+function clock(){
+ const now=new Date(),key=zone+Math.floor(+now/1000);if(key===last)return;last=key;
+ const text=now.toLocaleTimeString('en-GB',{timeZone:zone,hourCycle:'h23'});
+ $('time').textContent=text;$('#date').textContent=now.toLocaleDateString('he-IL',{dateStyle:'full',timeZone:zone});$('#zone').textContent=zone;
+ const [h,m,s]=text.split(':').map(Number);
+ ctx.clearRect(0,0,500,500);ctx.save();ctx.translate(250,250);ctx.lineCap='round';
+ function line(turn,from,to,w,color){ctx.save();ctx.rotate(turn*2*Math.PI);ctx.beginPath();ctx.moveTo(0,-from);ctx.lineTo(0,-to);ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke();ctx.restore();}
+ for(let i=0;i<60;i++)line(i/60,i%5?220:202,228,i%5?3:7,i%5?'#658bb9':'#cbe3ff');
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='30px Segoe UI, sans-serif';ctx.fillStyle='#b9d8ff';
+ for(let j=3;j<=12;j+=3)ctx.fillText(j,169*Math.sin(j*Math.PI/6),-169*Math.cos(j*Math.PI/6));
+ line((h+m/60)/12,-16,106,15,'white');line((m+s/60)/60,-25,165,9,'#8dcaff');line(s/60,-32,187,4,'#ffbd72');line(0,-2,2,16,'#ffbd72');ctx.restore();
+}
+const fmt=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':');
+const elapsed=()=>total+(start===null?0:performance.now()-start);
+const stamp=()=>{const ms=elapsed();return fmt(ms)+'.'+String(Math.floor(ms/10)%100).padStart(2,'0');};
+$('#start').onclick=()=>{
+ if(start===null)start=performance.now();else{total=elapsed();start=null;}
+ $('#start').textContent=start===null?'המשך':'השהיה';$('#lap').disabled=start===null;
+};
+$('#reset').onclick=()=>{start=null;total=laps=0;$('#laps').replaceChildren();$('#start').textContent='התחלה';$('#lap').disabled=true;};
+$('#lap').onclick=()=>{const list=$('#laps');list.prepend(el('div','mono','#'+(++laps)+'   '+stamp()));if(list.children.length>100)list.lastChild.remove();};
+function resetTimer(){
+ deadline=0;remaining=lengthMs=(Number($('#seconds').value)||0)*1000;
+ $('#timer').textContent='הפעלה';$('#seconds').disabled=false;$('#message').textContent='';
+}
+$('#seconds').onchange=resetTimer;$('#cancel').onclick=resetTimer;
+$('#timer').onclick=()=>{
+ if(deadline){remaining=Math.max(0,deadline-Date.now());deadline=0;$('#timer').textContent='המשך';return;}
+ if(!$('#seconds').reportValidity()||!Number($('#seconds').value))return;
+ if(remaining<=0)resetTimer();
+ deadline=Date.now()+remaining;$('#seconds').disabled=true;$('#timer').textContent='השהיה';$('#message').textContent='';
+};
+function tick(){
+ clock();$('#elapsed').textContent=stamp();
+ if(deadline){
+   remaining=Math.max(0,deadline-Date.now());
+   if(!remaining){deadline=0;$('#timer').textContent='שוב';$('#seconds').disabled=false;$('#message').textContent='הזמן הסתיים';run(()=>wasmos.call('notify','הספירה לאחור הסתיימה'))();}
+ }
+ $('#left').textContent=fmt(Math.ceil(remaining/1000)*1000);$('#progress').style.width=(lengthMs?remaining/lengthMs*100:0)+'%';
+}
+zones.onchange=run(()=>{zone=zones.value;clock();return wasmos.call('prefs',{zone});});
+resetTimer();tick();setInterval(tick,50);
+run(async()=>{const p=await wasmos.call('prefs');if(p.zone){zones.value=p.zone;zone=zones.value||local;zones.value=zone;clock();}})();
+</script>

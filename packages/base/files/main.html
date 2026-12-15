@@ -1,0 +1,95 @@
+<style>
+:root{--accent:#94500c}#editor{min-height:210px;height:calc(100dvh - 318px);resize:vertical;font:14px/1.6 var(--mono);tab-size:4}
+.split{grid-template-columns:minmax(235px,1fr) minmax(0,1.28fr)}#path{font-size:14px;overflow-wrap:anywhere}#files{max-height:calc(100dvh - 230px)}.thumb{font:600 11px var(--mono);padding:7px 3px;min-width:38px;border-radius:8px;background:#eef3fb;text-align:center;color:#486084}.folder{background:#fff0d2;color:#91560d}
+#preview{display:grid;align-items:center;text-align:center;background:var(--wash);border-radius:10px;padding:10px;min-height:155px;overflow:auto}
+#preview>*{max-width:100%;max-height:calc(100dvh - 328px);margin:auto}#name{overflow-wrap:anywhere}
+@media(max-width:620px){.split{grid-template-columns:1fr}#files{max-height:185px}}
+</style>
+<header><div><span class="tag">Workspace / Files</span><h1>קבצים משותפים</h1></div><div class="tools">
+<button id="reload">רענון</button><button id="mkdir">תיקייה חדשה</button><button id="import">ייבוא</button>
+<input type="file" hidden id="choose" multiple><button class="primary" id="create">＋ קובץ טקסט</button></div></header>
+<main class="split">
+<section class="sheet"><div class="stack pad rule"><div class="row"><button class="compact" id="up" aria-label="לתיקייה שמעל">↑</button><code id="path"></code></div>
+<input type="search" id="filter" placeholder="חיפוש בתיקייה…" aria-label="חיפוש בתיקייה"></div>
+<div class="list" id="files"></div><div class="pad"><small id="stats"></small></div></section>
+<section class="card stack">
+<div class="between"><h2 id="name">תצוגה מקדימה</h2><small id="details"></small></div>
+<textarea id="editor" hidden dir="auto" aria-label="עריכת תוכן" spellcheck="false"></textarea>
+<div id="preview" class="empty">בחרו קובץ, או צרו קובץ חדש.<br>גם תמונות והקלטות שנשמרו יופיעו כאן.</div>
+<div class="tools" id="actions" hidden><button id="save" class="primary">שמירה</button><button id="download">הורדה</button><button id="rename">שינוי שם</button><button id="delete" class="danger">מחיקה</button></div>
+</section></main>
+<dialog><div class="stack"><h2 id="question"></h2><input id="filename" dir="auto" required maxlength="180"><div class="tools"><button value="ok" class="primary">אישור</button><button value="cancel" formnovalidate>ביטול</button></div></div></dialog>
+<script>
+const {$,el,button,note,run,size}=wasmos.ui,call=wasmos.call,edit=$('#editor');
+let cwd='/shared',nodes=[],selected=null,bytes=null,blobURL='',dirty=false,revision=0;
+const leaf=p=>p.slice(p.lastIndexOf('/')+1),parentDir=p=>p.slice(0,p.lastIndexOf('/'));
+function safe(){if(dirty){note('יש לשמור את השינויים לפני מעבר לפריט אחר',true);return false;}return true;}
+function draw(){
+ const q=$('#filter').value.toLowerCase(),list=$('#files');list.replaceChildren();$('#path').textContent=cwd;$('#up').disabled=cwd==='/shared';
+ const entries=nodes.filter(n=>parentDir(n.path)===cwd&&leaf(n.path).toLowerCase().includes(q)).sort((a,b)=>a.kind.localeCompare(b.kind)||a.path.localeCompare(b.path));
+ for(const n of entries){
+   const folder=n.kind==='dir',b=button('',()=>safe()&&select(n),'item'+(n.path===selected?.path?' active':''));
+   const text=el('span','grow'),name=leaf(n.path);text.dir='auto';text.append(el('strong','',name),el('small','',folder?'תיקייה':size(n.bytes)));
+   b.append(el('span','thumb'+(folder?' folder':''),folder?'DIR':name.split('.').pop().slice(0,4).toUpperCase()),text);list.append(b);
+   if(folder){b.ondblclick=()=>safe()&&enter(n.path);b.title='לחיצה כפולה לפתיחה';}
+ }
+ if(!entries.length)list.append(el('p','empty',q?'אין תוצאות':'התיקייה ריקה'));
+ $('#stats').textContent=entries.length+' פריטים · בשימוש '+size(nodes.reduce((s,n)=>s+n.bytes,0));
+}
+function reset(){
+ revision++;if(blobURL)URL.revokeObjectURL(blobURL);blobURL='';selected=bytes=null;dirty=false;
+ edit.hidden=$('#actions').hidden=true;edit.value='';$('#preview').hidden=false;$('#preview').textContent='בחרו פריט מהרשימה';$('#name').textContent='תצוגה מקדימה';$('#details').textContent='';
+}
+async function refresh(path){
+ nodes=await call('files');reset();draw();const n=nodes.find(x=>x.path===path);if(n)await select(n);
+}
+async function enter(p){cwd=p;$('#filter').value='';await refresh();}
+async function select(n){
+ reset();const seq=revision;selected=n;draw();const folder=n.kind==='dir';
+ $('#actions').hidden=false;$('#name').textContent=leaf(n.path);$('#details').textContent=new Date(n.mtime).toLocaleString('he-IL');
+ $('#save').hidden=true;$('#download').hidden=true;
+ const preview=$('#preview');
+ if(folder){preview.replaceChildren(button('פתיחת תיקייה',()=>enter(n.path),'tint'));return;}
+ preview.textContent='קורא…';const result=await call('storage',{action:'read',path:n.path});
+ if(seq!==revision)return;
+ n.mtime=result.mtime;bytes=result.data;$('#download').hidden=false;
+ const ext=n.path.split('.').pop().toLowerCase();
+ const type=new Map(Object.entries({png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',webm:'audio/webm',ogg:'audio/ogg',mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav'})).get(ext);
+ if(type){
+   const media=el(type.startsWith('image')?'img':'audio');media.controls=true;media.alt=leaf(n.path);
+   blobURL=URL.createObjectURL(new Blob([bytes],{type}));media.src=blobURL;media.onerror=()=>preview.textContent='לא ניתן להציג קובץ זה';preview.replaceChildren(media);
+ }else{
+   preview.textContent='קובץ בינארי או גדול מדי לעריכה. ניתן להוריד את המקור.';
+   if(bytes.length>1024*1024||bytes.includes(0))return;
+   try{edit.value=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{return;}
+   preview.hidden=true;edit.hidden=$('#save').hidden=false;$('#save').disabled=true;
+ }
+}
+for(const b of document.querySelectorAll('dialog button'))b.onclick=()=>$('dialog').close(b.value);
+$('#filename').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('dialog').close('ok');};
+const ask=(title,name,fn)=>{
+ const d=$('dialog'),f=$('#filename');$('#question').textContent=title;f.value=name;d.returnValue='';
+ d.onclose=run(async()=>{if(d.returnValue!=='ok')return;
+ const s=f.value.trim();if(!s||/[\\\/]/.test(s))throw Error('יש להזין שם ללא קו נטוי');await fn(cwd+'/'+s);});d.showModal();f.select();
+};
+for(const [id,action,label] of [['create','write','קובץ טקסט חדש'],['mkdir','mkdir','תיקייה חדשה']]){
+ $('#'+id).onclick=()=>safe()&&ask(label,action==='write'?'notes.txt':'',async path=>{await call('storage',{action,path,data:new Uint8Array()});await refresh(path);if(!edit.hidden)edit.focus();});
+}
+$('#rename').onclick=()=>safe()&&ask('שינוי שם',leaf(selected.path),async to=>{await call('storage',{action:'rename',path:selected.path,to,mtime:selected.mtime});await refresh(to);});
+$('#delete').onclick=run(async()=>{if(safe()&&await call('storage',{action:'delete',path:selected.path,mtime:selected.mtime}))await refresh();});
+$('#download').onclick=run(()=>call('export',{name:leaf(selected.path),data:bytes}));
+edit.oninput=()=>{dirty=true;$('#save').disabled=false;$('#download').disabled=true;};
+$('#save').onclick=run(async()=>{
+ const path=selected.path,data=new TextEncoder().encode(edit.value);
+ edit.readOnly=true;try{const {mtime}=await call('storage',{action:'write',path,replace:true,mtime:selected.mtime,data});
+ selected.mtime=mtime;selected.bytes=data.length;bytes=data;dirty=false;$('#save').disabled=true;$('#download').disabled=false;draw();note('השינויים נשמרו');}finally{edit.readOnly=false;}
+});
+$('#reload').onclick=run(()=>safe()&&refresh(selected?.path));$('#up').onclick=run(()=>safe()&&enter(parentDir(cwd)));
+$('#import').onclick=()=>safe()&&$('#choose').click();
+$('#choose').onchange=run(async e=>{
+ let path;try{for(const f of e.target.files){if(f.size>16777216)throw Error('הגודל המרבי הוא 16 MiB');const dest=cwd+'/'+f.name;await call('storage',{action:'write',path:dest,data:new Uint8Array(await f.arrayBuffer())});path=dest;}}
+ finally{e.target.value='';await refresh(path);}
+});
+$('#filter').oninput=draw;addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(dirty)$('#save').click();}});
+run(refresh)();
+</script>

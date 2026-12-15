@@ -1,0 +1,22 @@
+{
+  "id": "wasmos.system.calculator",
+  "name": "Calculator",
+  "version": "2.0.0",
+  "format": "panel",
+  "capabilities": [
+    "service"
+  ],
+  "services": [
+    {
+      "name": "os.math",
+      "version": "1.0.0",
+      "methods": [
+        "calculate"
+      ]
+    }
+  ],
+  "icon": {
+    "color": "#4254bc",
+    "path": "M5 2H19V22H5Z M8 6H16M9 11H9.5M14 11H15M9 15H9.5M14 15H15M9 19H9.5M14 19H15"
+  }
+}

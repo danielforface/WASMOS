@@ -1,0 +1,86 @@
+<style>
+:root{--accent:#6441be}
+#chat{height:calc(100dvh - 244px);min-height:190px;overflow:auto;padding:16px 20px;background:linear-gradient(#fbfaff,white)}
+#help{max-width:465px;text-align:center;margin:16px auto;padding:10px 6px;line-height:1.8}#help h2{font-size:21px}
+#help svg{width:48px;padding:10px;background:#ede9ff;border-radius:15px}
+.message{padding:12px 16px;border-radius:15px;margin:9px 0;white-space:pre-wrap;overflow-wrap:anywhere;max-width:88%;width:fit-content}
+.user{background:var(--accent);color:white;margin-inline-end:auto}.assistant{background:#eef1f8;margin-inline-start:auto}
+.composer{border-top:1px solid var(--rule);padding:12px 16px}textarea{background:var(--wash);padding:10px 14px;resize:none}
+#provider{max-width:245px}#stats{overflow-wrap:anywhere}#model{max-width:220px;overflow-wrap:anywhere}
+@media(max-width:600px){#chat{height:260px}.tools{flex-wrap:wrap}}
+</style>
+<header><div><span class="tag">Local inference / GGUF</span><h1>שיחה עם מודל</h1></div>
+<div class="tools"><select id="provider" aria-label="ספק"></select><button id="check">בדיקת מודל</button><button id="launch">הפעלת ספק</button><button id="clear">שיחה חדשה</button></div></header>
+<main class="sheet">
+<div id="chat" role="log">
+<div id="help"><svg viewBox="0 0 24 24" fill="none" stroke="#6441be" stroke-width="1.7" aria-hidden="true"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2Z M19 2V6M17 4H21"/></svg><h2 id="title">מאותר ספק מקומי…</h2><p id="guide"></p></div>
+<div id="thread"></div></div>
+<div class="composer stack"><textarea id="prompt" rows="2" maxlength="6000" dir="auto" aria-label="הודעה" placeholder="הקלידו שאלה…  Enter לשליחה · Shift+Enter לשורה חדשה"></textarea>
+<div class="between"><div class="tools"><button class="primary" id="send" disabled>שליחה</button><button type="button" id="cancel" disabled>עצור</button>
+<label>עד <select id="tokens"><option>64</option><option selected>128</option><option>256</option><option>512</option></select> טוקנים</label></div>
+<small id="stats" role="status">השיחה נשמרת רק בחלון זה</small></div></div>
+</main>
+<script>
+const {$,el,watch,run,note}=wasmos.ui,call=wasmos.call,select=$('#provider'),promptBox=$('#prompt');
+const find=g=>g.services.filter(s=>s.name==='ai.inference.generate');
+wasmos.provide('os.ai.registry',async()=>({ok:true,providers:find(await call('graph')).map(s=>({id:s.id,version:s.version,app:s.provider,load:s.load}))}));
+let busy=false,stamp='',localProvider='',messages=[],available=[],ready=null;
+function reset(){
+ messages=[];$('#thread').replaceChildren();$('#help').hidden=false;$('#stats').textContent='השיחה נשמרת רק בחלון זה';
+}
+function render(){
+ const found=select.value!=='';
+ $('#title').textContent=!found?'אין ספק פעיל':ready===false?'הספק ממתין למודל':ready?.name||'ספק מחובר';
+ $('#guide').textContent=!found&&!localProvider?'התקינו את Local GGUF Inference Service מהקטלוג, הפעילו אותו וטענו קובץ GGUF תואם.':
+ !found||ready===false?'פתחו את הספק, טענו מודל GGUF ובחרו ״בדיקת מודל״.':'בחרו ״בדיקת מודל״ לבדיקת הזמינות או שלחו הודעה לספק הנבחר. ההקשר כולל עד 12 הודעות אחרונות.';
+ $('#launch').textContent=found?'פתיחת ספק':localProvider?'הפעלת ספק':'התקנת ספק';
+ $('#send').disabled=!found||busy||ready===false;$('#check').disabled=!found||busy;
+ $('#cancel').disabled=!busy;select.disabled=busy||!found;$('#clear').disabled=busy;$('#launch').disabled=busy;
+}
+const refresh=watch(async()=>{
+ const g=await call('graph');if(busy)return;
+ const list=find(g);localProvider=g.apps.find(a=>a.installed&&a.appId==='wasmos.extra.inference')?.appId;
+ const sig=list.map(s=>s.id).join(',');
+ if(sig!==stamp||!select.options.length){
+   const before=select.value;stamp=sig;available=list;
+   select.replaceChildren(...list.map(s=>new Option(s.provider+' · '+s.version,s.id)));
+   if(!list.length)select.add(new Option('אין שירות זמין',''));
+   if(list.some(s=>String(s.id)===before))select.value=before;
+   else if(before){reset();ready=null;}
+ }
+ render();
+});
+select.onchange=()=>{reset();ready=null;render();};$('#clear').onclick=reset;
+$('#launch').onclick=run(async()=>{
+ const id=available.find(s=>s.id===Number(select.value))?.providerAppId||localProvider;
+ await call('manage',id?{action:'open',id}:{action:'extras'});await refresh();
+});
+function bubble(role,text){const item=el('p','message '+role,text);item.dir='auto';$('#thread').append(item);$('#chat').scrollTop=$('#chat').scrollHeight;return item;}
+async function request(method,payload){
+ busy=true;render();$('#stats').textContent='ממתין לספק…';
+ try{
+   const {body,status,elapsed}=await call('invoke',{id:Number(select.value),method,payload});
+   if(status<200||status>=300||body?.ok===false){
+     if(body?.error?.code==='MODEL_NOT_READY')ready=false;
+     throw Error(body?.error?.message||body?.error||'שגיאת ספק '+status);
+   }
+   $('#stats').textContent=elapsed+' ms'+(body?.usage?' · '+body.usage.completion_tokens+' tokens':'');
+   return body;
+ }catch(e){$('#stats').textContent=e.message;throw e;}
+ finally{busy=false;render();}
+}
+$('#check').onclick=run(async()=>{const b=await request('status',{});ready=b.model?.loaded?b.model:false;render();note(ready?ready.name+' · '+ready.context+' context':'אין מודל טעון');});
+$('#cancel').onclick=run(()=>call('cancel'));
+$('#send').onclick=run(async e=>{
+ e.preventDefault();const content=promptBox.value.trim();if(!content||busy||$('#send').disabled)return;
+ const msg={role:'user',content},context=[...messages,msg].slice(-12);
+ while(context.length>1&&new TextEncoder().encode(JSON.stringify(context)).length>60000)context.shift();
+ $('#help').hidden=true;const row=bubble('user',content);promptBox.value='';
+ try{
+   const b=await request('chat',{messages:context,max_tokens:Number($('#tokens').value),stateless:true});
+   if(typeof b?.text!=='string')throw Error('הספק לא החזיר טקסט');
+   messages=[...context,{role:'assistant',content:b.text}];bubble('assistant',b.text||'המודל סיים ללא טקסט');
+ }catch(e){row.remove();if(!promptBox.value)promptBox.value=content;$('#help').hidden=!!messages.length;throw e;}
+});
+promptBox.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#send').click();}};
+</script>

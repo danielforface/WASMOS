@@ -1,0 +1,49 @@
+<style>
+:root{--accent:#106b64}.split{grid-template-columns:minmax(0,2.2fr) minmax(200px,1fr)}
+#view{position:relative;background:#10232d;display:grid;place-items:center;min-height:245px;height:calc(100dvh - 205px);border-radius:16px;overflow:hidden;color:#d9eeed}
+#view::after{position:absolute;inset:16px;content:"";background:linear-gradient(white,white) left top,linear-gradient(white,white) right top,linear-gradient(white,white) left bottom,linear-gradient(white,white) right bottom;background-size:21px 2px;background-repeat:no-repeat;opacity:.6}
+#view.grid:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 33%,#ffffff50 33%,transparent 33.4%,transparent 66%,#ffffff50 66%,transparent 66.4%),linear-gradient(transparent 33%,#ffffff50 33%,transparent 33.4%,transparent 66%,#ffffff50 66%,transparent 66.4%);z-index:1}
+#live{position:absolute;width:100%;height:100%;object-fit:contain}#count{position:absolute;font:600 60px var(--mono);text-shadow:0 2px 14px #000}
+#take{border-radius:24px;padding:10px 22px}.tools{justify-content:center}#photos{max-height:calc(100dvh - 164px);overflow:auto}
+figure img{display:block;width:100%;border-radius:9px}figure{padding-bottom:12px;border-bottom:1px solid var(--rule)}
+@media(max-width:650px){.split{grid-template-columns:1fr}#photos{max-height:none}}
+</style>
+<header><div><span class="tag">Camera / JPG</span><h1>מצלמה</h1></div><span class="pill muted dot" id="state" dir="ltr">כבויה</span></header>
+<main class="split">
+<div class="stack"><div id="view"><p id="hint">להתחלה לחצו על ״הפעל מצלמה״ בסרגל העליון</p><img alt="תצוגה חיה" hidden id="live"><strong id="count"></strong></div>
+<div class="tools"><label><input type="checkbox" id="grid"> רשת</label>
+<button class="primary" id="take" disabled>◉ צילום</button><select id="delay" aria-label="השהיית צילום"><option value="0">מיידי</option><option value="3">3 שניות</option><option value="10">10 שניות</option></select></div></div>
+<section class="card stack"><div class="between"><h2>תמונות אחרונות</h2><small>עד 8</small></div><small>שמרו לפני סגירת המצלמה</small>
+<div id="photos" class="stack"><p class="empty">טרם צולמו תמונות</p></div></section></main>
+<script>
+const {$,el,button,size,save,note}=wasmos.ui,live=$('#live'),photos=$('#photos'),take=$('#take');
+let frame=null,url='',timer=0;
+$('#grid').onchange=e=>$('#view').classList.toggle('grid',e.target.checked);
+addEventListener('package-media',({detail:m})=>{
+ if(m.type==='state'){
+   $('#state').textContent=m.message||({live:'פעילה',idle:'כבויה',starting:'מתחברת…'})[m.state];$('#state').className='pill dot '+(m.state==='live'?'ok':'muted');
+   if(m.state!=='live'){
+     clearInterval(timer);timer=0;$('#count').textContent='';frame=null;take.disabled=live.hidden=true;$('#hint').hidden=false;
+     if(url)URL.revokeObjectURL(url);url='';live.removeAttribute('src');
+   }
+ }
+ if(m.type==='frame'){
+   frame=m.blob;if(url)URL.revokeObjectURL(url);live.src=url=URL.createObjectURL(frame);
+   live.hidden=false;$('#hint').hidden=true;take.disabled=!!timer;
+ }
+});
+function capture(){
+ clearInterval(timer);timer=0;$('#count').textContent='';if(!frame)return;take.disabled=false;
+ const blob=frame,name='photo-'+Date.now()+'.jpg',img=el('img'),row=el('figure','stack'),tools=el('div','tools');
+ img.alt=name;img.src=URL.createObjectURL(blob);
+ function remove(){URL.revokeObjectURL(img.src);row.remove();if(!photos.children.length)photos.append(el('p','empty','אין תמונות'));}
+ tools.append(button('שמירה',()=>save(blob,name),'tint'),button('הורדה',()=>save(blob,name,true)),button('הסרה',remove,'ghost'));
+ row.append(img,el('small','mono',new Date().toLocaleTimeString()+' · '+size(blob.size)),tools);photos.querySelector('.empty')?.remove();photos.prepend(row);
+ $('#state').textContent=live.naturalWidth+' × '+live.naturalHeight;note('התמונה נוספה לגלריה');
+}
+take.onclick=()=>{
+ if(photos.children.length>=8)return note('שמרו והסירו תמונה כדי לפנות מקום',true);
+ let left=Number($('#delay').value);if(!left)return capture();
+ take.disabled=true;$('#count').textContent=left;timer=setInterval(()=>{if(--left===0)capture();else $('#count').textContent=left;},1000);
+};
+</script>

@@ -1,0 +1,15 @@
+{
+  "id": "wasmos.system.services",
+  "name": "Service Graph",
+  "version": "2.0.0",
+  "format": "panel",
+  "capabilities": [
+    "graph",
+    "invoke"
+  ],
+  "services": [],
+  "icon": {
+    "color": "#24549a",
+    "path": "M9 3H15V8H9ZM2 16H8V21H2ZM16 16H22V21H16ZM12 8V12M5 16V12H19V16"
+  }
+}

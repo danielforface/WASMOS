@@ -1,0 +1,16 @@
+{
+  "id": "wasmos.system.control",
+  "name": "OS Control Center",
+  "version": "2.0.0",
+  "format": "panel",
+  "capabilities": [
+    "graph",
+    "manage",
+    "launch"
+  ],
+  "services": [],
+  "icon": {
+    "color": "#1d6777",
+    "path": "M3 4H9V12H3ZM15 4H21V8H15ZM3 16H9V20H3ZM15 12H21V20H15Z"
+  }
+}

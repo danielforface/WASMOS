@@ -1,0 +1,16 @@
+{
+  "id": "wasmos.system.microservices",
+  "name": "Microservices",
+  "version": "2.0.0",
+  "format": "panel",
+  "capabilities": [
+    "graph",
+    "manage",
+    "launch"
+  ],
+  "services": [],
+  "icon": {
+    "color": "#5d4ca9",
+    "path": "M3 3H21V10H3ZM3 14H21V21H3ZM7 6.5H8M7 17.5H8M15 6.5H17M15 17.5H17"
+  }
+}

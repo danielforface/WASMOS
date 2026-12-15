@@ -1,0 +1,19 @@
+{
+  "id": "wasmos.system.terminal",
+  "name": "Terminal",
+  "version": "2.0.0",
+  "format": "panel",
+  "capabilities": [
+    "graph",
+    "files",
+    "invoke",
+    "launch",
+    "files.read",
+    "files.write"
+  ],
+  "services": [],
+  "icon": {
+    "color": "#293850",
+    "path": "M3 4H21V20H3ZM7 9L10 12L7 15M13 15H17"
+  }
+}

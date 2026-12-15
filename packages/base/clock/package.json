@@ -1,0 +1,23 @@
+{
+  "id": "wasmos.system.clock",
+  "name": "Clock",
+  "version": "2.0.0",
+  "format": "panel",
+  "capabilities": [
+    "service",
+    "notify"
+  ],
+  "services": [
+    {
+      "name": "os.time",
+      "version": "1.0.0",
+      "methods": [
+        "now"
+      ]
+    }
+  ],
+  "icon": {
+    "color": "#285aa6",
+    "path": "M22 12A10 10 0 1 0 2 12A10 10 0 1 0 22 12 M12 6V12L16 14"
+  }
+}

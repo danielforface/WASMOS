@@ -1,0 +1,25 @@
+{
+  "id": "wasmos.system.ai",
+  "name": "AI Engine",
+  "version": "2.0.0",
+  "format": "panel",
+  "capabilities": [
+    "graph",
+    "service",
+    "invoke",
+    "launch"
+  ],
+  "services": [
+    {
+      "name": "os.ai.registry",
+      "version": "1.0.0",
+      "methods": [
+        "providers"
+      ]
+    }
+  ],
+  "icon": {
+    "color": "#6441be",
+    "path": "M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2Z M19 2V6M17 4H21"
+  }
+}
