@@ -55,3 +55,4 @@ try{
  assert.ok(result.valid&&result.size>0);assert.deepEqual(packageRequests,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);console.log('Chromium: clean shell → base → provider → selected extra → offline reload → WASM launch/remove; offline Studio import/compile',result);
 }finally{await browser?.close();server.kill();}
 await import('./renderer-chrome.mjs');
+await import('./gateway-chrome.mjs');

@@ -28,7 +28,9 @@ for(const name of ['wasm-os-studio.exe','WebView2Loader.dll']){
   if(name.endsWith('.exe')&&statSync(file).mtimeMs<statSync('dist/shell/index.html').mtimeMs)throw Error('Rebuild native executable with the pinned shell');
   copy(file,win+'/'+name);
 }
-for(const name of ['dist/shell','tools/serve.mjs','packages/catalog.json','sdk','docs','trust'])copy(name,kit+'/'+name);
+for(const name of ['dist/shell','tools/serve.mjs','packages/catalog.json','sdk','docs','trust',
+  'host/renderer-gateway.mjs','host/studio.template.html','src-tauri/src/main.rs','src-tauri/src/routes.rs',
+  'tools/gateway-chrome.mjs','tests/gateway.test.mjs'])copy(name,kit+'/'+name);
 for(const p of catalog){
   copy(p.path,kit+'/'+p.path);const manifest=dirname(p.path)+'/package.json';copy(manifest,kit+'/'+manifest);
   if(p.format==='assemblyscript')for(const ext of ['ts','wasm']){
@@ -64,7 +66,7 @@ for(const target of [win,kit]){
   write(target+'/THIRD-PARTY-NOTICES.txt',notices.join('\n'));
   copyFileSync('SECURITY.md',target+'/SECURITY.md');
   copyFileSync('trust/DELTA.md',target+'/DELTA.md');
-  write(target+'/START-HERE.txt','\uFEFFWASMOS · Developer preview · Browser 6.3.0\r\nhttps://github.com/danielforface/WASMOS/tree/'+rev+'\r\n\r\n'+
+  write(target+'/START-HERE.txt','\uFEFFWASMOS · Developer preview · Browser 7.0.0\r\nhttps://github.com/danielforface/WASMOS/tree/'+rev+'\r\n\r\n'+
     (target===win?'חלצו את התיקייה במלואה והפעילו wasm-os-studio.exe לצד WebView2Loader.dll.\r\nWindows x64 + Microsoft Edge WebView2 Runtime. This preview is not code-signed. Do not disable OS security controls.\r\n':
     'מתוך תיקיית הערכה הריצו ב־Node.js 22 ומעלה:\r\nnode tools/serve.mjs\r\nhttp://127.0.0.1:4173\r\nThe web preview has no raw networking. Use the native build for browsing. Compiled applications: build/apps. Original install payloads: packages. Worker: dist/shell/vendor/packets.\r\n')+
     '\r\nלחצו על ״טעינת יישומי הבסיס מהריפו״, המתינו לסיום ובחרו Browser. בהתקנה קיימת טענו שוב לעדכון.\r\nלהרחבות: ״התקנת יישומים נוספים״. הטעינה הראשונית דורשת גישה ל־GitHub.\r\nזוהי גרסת בדיקות. אין להזין סיסמאות או מידע רגיש.\r\n');

@@ -2072,6 +2072,14 @@
     "asyncModel": "sync"
   },
   {
+    "name": "web_renderer_capabilities",
+    "local": "host_web_renderer_capabilities",
+    "declaration": "@external(\"host\", \"web_renderer_capabilities\") declare function host_web_renderer_capabilities(): i32;",
+    "category": "Isolated Renderer",
+    "semantics": "Bit 0: native demand loading via the owner network-request event and fetch response ABI. Zero: stage assets before commit.",
+    "asyncModel": "sync"
+  },
+  {
     "name": "web_renderer_commit",
     "local": "host_web_renderer_commit",
     "declaration": "@external(\"host\", \"web_renderer_commit\") declare function host_web_renderer_commit(rendererId:i32): i32;",

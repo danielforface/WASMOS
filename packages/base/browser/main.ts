@@ -543,6 +543,7 @@ class BrowserResource {
   id:i32=0;ownerTabId:i32=0;requestTabId:i32=0;kind:i32=RESOURCE_OTHER;state:i32=RESOURCE_QUEUED;
   url:string="";contentType:string="";statusCode:i32=0;error:string="";bytes:i32=0;startedAt:f64=0;completedAt:f64=0;
   requestMethod:string="GET";requestHeaders:string="";requestBody:Uint8Array=new Uint8Array(0);cacheKey:string="";
+  responseMeta:string="";
   requestMode:string="no-cors";requestCredentials:string="include";requestOrigin:string="";requestDestination:string="resource";corsRequired:bool=false;
   preflightForId:i32=0;preflightHeaderNames:string="";
   body:Uint8Array=new Uint8Array(0);
@@ -613,6 +614,7 @@ class BrowserTab {
   resourceBytes:i32=0;
   resourcesReady:i32=0;
   resourcesFailed:i32=0;
+  nativeSheets:i32=0;brokenImages:i32=0;viewport:i32=0;nativeSample:i32=0;
   jsRealmId:i32=-1;
   rendererId:i32=-1;
   rendererCommitted:bool=false;
@@ -648,7 +650,7 @@ function appendHpackExtraHeaders(out:Array<u8>,raw:string):void{let lines=raw.sp
 function urlOrigin(u:BrowserUrl):string{return (u.secure?"https://":"http://")+authorityHost(u.host)+(((u.secure&&u.port!=443)||(!u.secure&&u.port!=80))?":"+u.port.toString():"");}
 function sameOrigin(a:BrowserUrl,b:BrowserUrl):bool{return a.valid&&b.valid&&a.secure==b.secure&&a.host==b.host&&a.port==b.port;}
 function requestSendsCookies(t:BrowserTab,u:BrowserUrl):bool{if(t.requestCredentials=="omit")return false;if(t.requestCredentials=="include")return true;let source=parseUrl(t.requestOrigin);return source.valid&&sameOrigin(source,u);}
-function hpackRequest(t:BrowserTab):Uint8Array{let u=parseUrl(t.url),out=new Array<u8>(),method=t.requestMethod.length?t.requestMethod.toUpperCase():"GET";if(method=="GET")out.push(0x82);else if(method=="POST")out.push(0x83);else hpackLiteral(out,2,method);out.push(0x87);hpackLiteral(out,4,u.path);let authority=authorityHost(u.host)+(((u.secure&&u.port!=443)||(!u.secure&&u.port!=80))?":"+u.port.toString():"");hpackLiteral(out,1,authority);hpackLiteral(out,58,"WASM-OS-Browser/5.1 PacketOwned-TLS13-H2");hpackLiteral(out,19,resourceAccept(t.isResourceRequest?t.resourceKind:0));hpackLiteral(out,17,"en-US,en;q=0.9,he;q=0.8");let ck=requestSendsCookies(t,u)?cookieHeader(u):"";if(ck.length)hpackLiteral(out,32,ck);if(t.requestOrigin.length)hpackLiteralName(out,"origin",t.requestOrigin);if(t.requestBody.length>0)hpackLiteral(out,28,t.requestBody.length.toString());appendHpackExtraHeaders(out,t.requestExtraHeaders);let b=new Uint8Array(out.length);for(let i:i32=0;i<out.length;i++)b[i]=out[i];return b;}
+function hpackRequest(t:BrowserTab):Uint8Array{let u=parseUrl(t.url),out=new Array<u8>(),method=t.requestMethod.length?t.requestMethod.toUpperCase():"GET";if(method=="GET")out.push(0x82);else if(method=="POST")out.push(0x83);else hpackLiteral(out,2,method);out.push(0x87);hpackLiteral(out,4,u.path);let authority=authorityHost(u.host)+(((u.secure&&u.port!=443)||(!u.secure&&u.port!=80))?":"+u.port.toString():"");hpackLiteral(out,1,authority);hpackLiteral(out,58,"WASM-OS-Browser/5.1 PacketOwned-TLS13-H2");hpackLiteral(out,19,resourceAccept(t.isResourceRequest?t.resourceKind:0));hpackLiteral(out,16,"identity");hpackLiteral(out,17,"en-US,en;q=0.9,he;q=0.8");let ck=requestSendsCookies(t,u)?cookieHeader(u):"";if(ck.length)hpackLiteral(out,32,ck);if(t.requestOrigin.length&&(t.requestOrigin!=urlOrigin(u)||(method!="GET"&&method!="HEAD")))hpackLiteralName(out,"origin",t.requestOrigin);if(t.requestBody.length>0)hpackLiteral(out,28,t.requestBody.length.toString());appendHpackExtraHeaders(out,t.requestExtraHeaders);let b=new Uint8Array(out.length);for(let i:i32=0;i<out.length;i++)b[i]=out[i];return b;}
 class H2Stream{
   id:i32=0;tabId:i32=0;headers:ByteAccumulator=new ByteAccumulator();endOnHeaders:bool=false;
   sendWindow:i32=65535;bodyOffset:i32=0;localClosed:bool=false;remoteClosed:bool=false;
@@ -1044,7 +1046,7 @@ function buildRequest(u:BrowserUrl,kind:i32=0,t:BrowserTab|null=null):string{
   req+="Accept-Language: en-US,en;q=0.9,he;q=0.8\r\n";
   req+="Accept-Encoding: identity\r\n";
   req+="Cache-Control: no-cache\r\n";
-  if(t!=null&&t.requestOrigin.length)req+="Origin: "+t.requestOrigin+"\r\n";
+  if(t!=null&&t.requestOrigin.length&&(t.requestOrigin!=urlOrigin(u)||(t.requestMethod!="GET"&&t.requestMethod!="HEAD")))req+="Origin: "+t.requestOrigin+"\r\n";
   if(t!=null&&t.requestBody.length>0)req+="Content-Length: "+t.requestBody.length.toString()+"\r\n";
   if(t!=null)req+=safeHttp1ExtraHeaders(t.requestExtraHeaders);
   req+="Connection: close\r\n";
@@ -1086,7 +1088,17 @@ function finalizeResponse(t:BrowserTab):void{
 }
 function finalizeDecodedResponse(t:BrowserTab):void{
   t.completedAt=now_ms();
-  let loc=headerValue(t.responseHeaders,"location");if(t.statusCode>=300&&t.statusCode<400&&loc.length&&t.redirects<MAX_REDIRECTS){t.redirects++;let r=resolveRelative(t.url,loc);if(r.valid){if(t.statusCode==303||((t.statusCode==301||t.statusCode==302)&&t.requestMethod=="POST")){t.requestMethod="GET";t.requestBody=new Uint8Array(0);t.requestExtraHeaders="";}navigate(t,r.raw,false);return;}}
+  let loc=headerValue(t.responseHeaders,"location");if(t.statusCode>=300&&t.statusCode<400&&loc.length&&t.redirects<MAX_REDIRECTS){t.redirects++;let r=resolveRelative(t.url,loc);if(r.valid){
+    if(t.isResourceRequest&&!t.isServiceRequest&&!sameOrigin(parseUrl(t.url),r)){
+      let owner=tabById(t.resourceOwnerTabId);
+      let entry:BrowserResource|null=owner==null?null:resourceById(owner,t.resourceId);
+      if(entry==null||!r.secure||t.requestMode=="same-origin"||t.requestDestination=="preflight"||
+          (t.requestMethod!="GET"&&t.requestMethod!="HEAD")||t.requestExtraHeaders.length>0){
+        t.error="Blocked unsafe resource redirect";failResourceRequest(t);return;
+      }
+      entry.corsRequired=true;
+    }
+    if(t.statusCode==303||((t.statusCode==301||t.statusCode==302)&&t.requestMethod=="POST")){t.requestMethod="GET";t.requestBody=new Uint8Array(0);t.requestExtraHeaders="";}navigate(t,r.raw,false);return;}}
   if(t.isServiceRequest){finishHttpServiceRequest(t);return;}
   if(t.isResourceRequest){finalizeResourceRequest(t);return;}
   t.state=PAGE_PARSING;
@@ -1111,7 +1123,7 @@ function corsNeedsPreflight(method:string,headers:string):bool{let m=method.toUp
 function headerTokenContains(raw:string,needle:string):bool{let parts=lower(raw).split(","),n=lower(trim(needle));for(let i:i32=0;i<parts.length;i++)if(trim(parts[i])==n||trim(parts[i])=="*")return true;return false;}
 function queueDynamicResource(owner:BrowserTab,rawUrl:string,requestId:i32,method:string,headers:string,body:Uint8Array,mode:string,credentials:string,destination:string):i32{
   let resolved=resolveRelative(owner.url,rawUrl);if(!resolved.valid||owner.resources.length>=RESOURCE_MAX_PER_PAGE)return-1;let page=parseUrl(owner.url),target=parseUrl(resolved.raw);if(page.secure&&!target.secure)return-2;
-  let cross=!sameOrigin(page,target),origin=urlOrigin(page);if(mode=="same-origin"&&cross)return-3;let r=new BrowserResource();r.id=owner.resources.length+1;r.ownerTabId=owner.id;r.kind=RESOURCE_OTHER;r.url=resolved.raw;r.requestMethod=method.toUpperCase();r.requestMode=mode.length?mode:"cors";r.requestCredentials=credentials.length?credentials:"same-origin";r.requestOrigin=cross&&r.requestMode!="no-cors"?origin:"";r.requestDestination=destination.length?destination:"fetch";r.corsRequired=cross&&r.requestDestination!="resource"&&r.requestMode!="no-cors";r.requestHeaders=headers;r.requestBody=body;r.cacheKey=r.requestMethod+" "+resolved.raw+" #"+requestId.toString();r.fetchIds.push(requestId);owner.resources.push(r);if(r.corsRequired&&corsNeedsPreflight(r.requestMethod,headers)){r.state=RESOURCE_WAITING;let p=new BrowserResource();p.id=owner.resources.length+1;p.ownerTabId=owner.id;p.kind=RESOURCE_OTHER;p.url=r.url;p.requestMethod="OPTIONS";p.requestMode="cors";p.requestCredentials="omit";p.requestOrigin=origin;p.requestDestination="preflight";p.preflightForId=r.id;p.preflightHeaderNames=corsUnsafeHeaderNames(headers);p.requestHeaders="access-control-request-method: "+r.requestMethod+"\n"+(p.preflightHeaderNames.length?"access-control-request-headers: "+p.preflightHeaderNames+"\n":"");p.cacheKey="PREFLIGHT "+r.requestMethod+" "+r.url;owner.resources.push(p);}return r.id;
+  let cross=!sameOrigin(page,target),origin=urlOrigin(page);if(mode=="same-origin"&&cross)return-3;let r=new BrowserResource();r.id=owner.resources.length+1;r.ownerTabId=owner.id;r.kind=RESOURCE_OTHER;r.url=resolved.raw;r.requestMethod=method.toUpperCase();r.requestMode=mode.length?mode:"cors";r.requestCredentials=credentials.length?credentials:"same-origin";r.requestOrigin=origin;r.requestDestination=destination.length?destination:"fetch";r.corsRequired=cross&&r.requestDestination!="resource"&&r.requestMode!="no-cors";r.requestHeaders=headers;r.requestBody=body;r.cacheKey=r.requestMethod+" "+resolved.raw+" #"+requestId.toString();r.fetchIds.push(requestId);owner.resources.push(r);if(r.corsRequired&&corsNeedsPreflight(r.requestMethod,headers)){r.state=RESOURCE_WAITING;let p=new BrowserResource();p.id=owner.resources.length+1;p.ownerTabId=owner.id;p.kind=RESOURCE_OTHER;p.url=r.url;p.requestMethod="OPTIONS";p.requestMode="cors";p.requestCredentials="omit";p.requestOrigin=origin;p.requestDestination="preflight";p.preflightForId=r.id;p.preflightHeaderNames=corsUnsafeHeaderNames(headers);p.requestHeaders="access-control-request-method: "+r.requestMethod+"\n"+(p.preflightHeaderNames.length?"access-control-request-headers: "+p.preflightHeaderNames+"\n":"");p.cacheKey="PREFLIGHT "+r.requestMethod+" "+r.url;owner.resources.push(p);}return r.id;
 }
 function cancelPageResources(owner:BrowserTab):void{
   for(let i=resourceRequests.length-1;i>=0;i--){let req=resourceRequests[i];if(req.resourceOwnerTabId==owner.id){h2DetachTab(req.id);if(req.socketId>=0)host_tcp_close(req.socketId);tlsRemove(req.id);resourceRequests.splice(i,1);}}
@@ -1122,16 +1134,37 @@ function activeResourceCount(ownerId:i32):i32{let n=0;for(let i=0;i<resourceRequ
 function activeResourceOrigin(ownerId:i32,url:string):i32{let target=parseUrl(url),n:i32=0;if(!target.valid)return 0;for(let i=0;i<resourceRequests.length;i++){let req=resourceRequests[i];if(req.resourceOwnerTabId!=ownerId||!resourceRequestActive(req))continue;let u=parseUrl(req.url);if(u.valid&&u.host==target.host&&u.port==target.port&&u.secure==target.secure)n++;}return n;}
 function pumpResourceScheduler(owner:BrowserTab):void{
   let active=activeResourceCount(owner.id);
-  for(let i=0;i<owner.resources.length&&active<RESOURCE_MAX_PARALLEL;i++){let r=owner.resources[i];if(r.state!=RESOURCE_QUEUED)continue;let u=parseUrl(r.url),pool=u.valid&&u.secure?h2PoolFor(owner.id,u):null,originLimit:i32=(u.valid&&u.secure&&!trustCacheHostReady(u.host)&&pool==null)?1:RESOURCE_MAX_PARALLEL;if(activeResourceOrigin(owner.id,r.url)>=originLimit)continue;let req=new BrowserTab();req.id=nextResourceRequestId++;req.isResourceRequest=true;req.resourceId=r.id;req.resourceOwnerTabId=owner.id;req.resourceKind=r.kind;req.requestMethod=r.requestMethod;req.requestExtraHeaders=r.requestHeaders;req.requestBody=r.requestBody;req.requestMode=r.requestMode;req.requestCredentials=r.requestCredentials;req.requestOrigin=r.requestOrigin;req.requestDestination=r.requestDestination;req.title=resourceKindName(r.kind);req.url=r.url;req.displayUrl=r.url;req.requestStarted=now_ms();r.requestTabId=req.id;r.state=RESOURCE_LOADING;r.startedAt=now_ms();resourceRequests.push(req);if(pool!=null&&h2AttachRequest(pool,req))devConsole(owner,"HTTP/2 stream multiplexed on shared "+u.host+" connection",0);else navigate(req,r.url,false);if(req.state==PAGE_ERROR||req.state==PAGE_TLS_REQUIRED){r.state=RESOURCE_FAILED;r.error=req.error;r.completedAt=now_ms();owner.resourcesFailed++;resourceRequests.pop();}else active++;}
+  for(let i=0;i<owner.resources.length&&active<RESOURCE_MAX_PARALLEL;i++){let r=owner.resources[i];if(r.state!=RESOURCE_QUEUED)continue;let u=parseUrl(r.url),pool=u.valid&&u.secure?h2PoolFor(owner.id,u):null,originLimit:i32=(u.valid&&u.secure&&!trustCacheHostReady(u.host)&&pool==null)?1:RESOURCE_MAX_PARALLEL;if(activeResourceOrigin(owner.id,r.url)>=originLimit)continue;let req=new BrowserTab();req.id=nextResourceRequestId++;req.isResourceRequest=true;req.resourceId=r.id;req.resourceOwnerTabId=owner.id;req.resourceKind=r.kind;req.requestMethod=r.requestMethod;req.requestExtraHeaders=r.requestHeaders;req.requestBody=r.requestBody;req.requestMode=r.requestMode;req.requestCredentials=r.requestCredentials;req.requestOrigin=r.requestOrigin;req.requestDestination=r.requestDestination;req.title=resourceKindName(r.kind);req.url=r.url;req.displayUrl=r.url;req.requestStarted=now_ms();r.requestTabId=req.id;r.state=RESOURCE_LOADING;r.startedAt=now_ms();resourceRequests.push(req);if(pool!=null&&h2AttachRequest(pool,req))devConsole(owner,"HTTP/2 stream multiplexed on shared "+u.host+" connection",0);else navigate(req,r.url,false);if(req.state==PAGE_ERROR||req.state==PAGE_TLS_REQUIRED){failResourceRequest(req);}else active++;}
 }
 function removeResourceRequest(req:BrowserTab):void{let c=tlsFind(req.id);if(req.h2PoolCarrier&&c!=null&&c.protocol=="h2"&&!c.h2Goaway&&req.socketId>=0){req.state=PAGE_READY;return;}if(req.socketId>=0){host_tcp_close(req.socketId);req.socketId=-1;}tlsRemove(req.id);for(let i=resourceRequests.length-1;i>=0;i--)if(resourceRequests[i].id==req.id){resourceRequests.splice(i,1);break;}}
-function failResourceRequest(req:BrowserTab):void{if(req.isServiceRequest&&req.serviceRequestId>0){OsService.respondJson(req.serviceRequestId,502,"{\"ok\":false,\"error\":\""+jsonEscapeText(req.error.length?req.error:"network request failed")+"\"}");removeResourceRequest(req);return;}let owner=tabById(req.resourceOwnerTabId);if(owner!=null&&!owner.isResourceRequest){let r=resourceById(owner,req.resourceId);if(r!=null&&r.state==RESOURCE_LOADING){rendererFetchRespond(owner,r,0,new Uint8Array(0));r.state=RESOURCE_FAILED;r.error=req.error.length?req.error:"resource transport failed";r.completedAt=now_ms();owner.resourcesFailed++;devConsole(owner,"Failed "+resourceKindName(r.kind)+": "+r.url+" · "+r.error,2);}}removeResourceRequest(req);needsRender=true;}
+function failResourceRequest(req:BrowserTab):void{if(req.isServiceRequest&&req.serviceRequestId>0){OsService.respondJson(req.serviceRequestId,502,"{\"ok\":false,\"error\":\""+jsonEscapeText(req.error.length?req.error:"network request failed")+"\"}");removeResourceRequest(req);return;}let owner=tabById(req.resourceOwnerTabId);if(owner!=null&&!owner.isResourceRequest){let r=resourceById(owner,req.resourceId);if(r!=null&&r.state==RESOURCE_LOADING){if(r.preflightForId>0){
+    let target=resourceById(owner,r.preflightForId);
+    if(target!=null){target.state=RESOURCE_FAILED;target.error="Preflight transport failed";rendererFetchRespond(owner,target,0,new Uint8Array(0));}
+  }
+  rendererFetchRespond(owner,r,0,new Uint8Array(0));r.state=RESOURCE_FAILED;r.error=req.error.length?req.error:"resource transport failed";r.completedAt=now_ms();owner.resourcesFailed++;devConsole(owner,"Failed "+resourceKindName(r.kind)+": "+r.url+" · "+r.error,2);}}removeResourceRequest(req);needsRender=true;}
 function scanCssResourceUrls(owner:BrowserTab,css:string,baseUrl:string):void{let p=0,lc=lower(css);while(p<css.length){let a=lc.indexOf("url(",p);if(a<0)break;let e=css.indexOf(")",a+4);if(e<0)break;let raw=trim(css.substring(a+4,e)).replace("\"","").replace("'","");let kind=lower(raw).includes(".woff")||lower(raw).includes(".ttf")||lower(raw).includes(".otf")?RESOURCE_FONT:RESOURCE_IMAGE;let absolute=resolveRelative(baseUrl,raw);if(absolute.valid)queuePageResource(owner,absolute.raw,kind);p=e+1;}p=0;while(p<css.length){let a=lc.indexOf("@import",p);if(a<0)break;let q=a+7;while(q<css.length&&css.charCodeAt(q)<=32)q++;if(lc.substring(q,minI(css.length,q+4))=="url(")q+=4;while(q<css.length&&(css.charCodeAt(q)<=32||css.charAt(q)=="\""||css.charAt(q)=="'"))q++;let e=q;while(e<css.length&&css.charAt(e)!="\""&&css.charAt(e)!="'"&&css.charAt(e)!=")"&&css.charCodeAt(e)>32)e++;let raw=css.substring(q,e),u=resolveRelative(baseUrl,raw);if(u.valid)queuePageResource(owner,u.raw,RESOURCE_CSS);p=e+1;}}
 function queueSrcSet(owner:BrowserTab,value:string):void{let items=value.split(",");for(let i=0;i<items.length;i++){let raw=trim(items[i]).split(" ")[0];if(raw.length)queuePageResource(owner,raw,RESOURCE_IMAGE);}}
 function scanModuleImports(owner:BrowserTab,code:string,baseUrl:string):void{let patterns:string[]=[" from ","import(","import "];for(let pi=0;pi<patterns.length;pi++){let p:i32=0;while(p<code.length){let at=code.indexOf(patterns[pi],p);if(at<0)break;let q:i32=at+patterns[pi].length;while(q<code.length&&(code.charCodeAt(q)<=32||code.charAt(q)=="("))q++;if(q>=code.length||(code.charAt(q)!="\""&&code.charAt(q)!="'")){p=q+1;continue;}let quote=code.charAt(q),e=code.indexOf(quote,q+1);if(e<0)break;let raw=code.substring(q+1,e);if(raw.startsWith("./")||raw.startsWith("../")||raw.startsWith("/")||raw.startsWith("http://")||raw.startsWith("https://")){let u=resolveRelative(baseUrl,raw);if(u.valid)queuePageResource(owner,u.raw,RESOURCE_SCRIPT);}p=e+1;}}}
 function rendererMime(r:BrowserResource):string{if(r.contentType.length)return r.contentType;if(r.kind==RESOURCE_CSS)return"text/css";if(r.kind==RESOURCE_SCRIPT)return"text/javascript";if(r.kind==RESOURCE_FONT)return"font/woff2";if(r.kind==RESOURCE_IMAGE)return lower(r.url).includes(".svg")?"image/svg+xml":"image/png";return"application/octet-stream";}
 function rendererPut(owner:BrowserTab,r:BrowserResource):void{if(owner.rendererId<0)return;let ub=String.UTF8.encode(r.url),mime=rendererMime(r),mb=String.UTF8.encode(mime);let ok=host_web_renderer_resource(owner.rendererId,changetype<usize>(ub),ub.byteLength,changetype<usize>(mb),mb.byteLength,r.body.dataStart,r.body.length,r.kind);if(ok<0)devConsole(owner,"Native renderer rejected resource: "+r.url,1);}
-function rendererFetchRespond(owner:BrowserTab,r:BrowserResource,status:i32,body:Uint8Array):void{if(owner.rendererId<0||r.fetchIds.length==0)return;let mime=rendererMime(r),mb=String.UTF8.encode(mime);for(let i=0;i<r.fetchIds.length;i++)host_web_renderer_fetch_respond(owner.rendererId,r.fetchIds[i],status,changetype<usize>(mb),mb.byteLength,body.dataStart,body.length);r.fetchIds.length=0;}
+// Metadata is constructed only after CORS succeeds. Never expose cookie
+// headers to JavaScript or treat the loopback partition as the page origin.
+function responseMetadata(r:BrowserResource,req:BrowserTab):string {
+  let exposed=headerValue(req.responseHeaders,"access-control-expose-headers");
+  let all=!r.corsRequired||(r.requestCredentials!="include"&&headerTokenContains(exposed,"*"));
+  let rows=req.responseHeaders.split("\n"),pairs="";
+  for(let i:i32=1;i<rows.length&&i<130;i++){
+    let line=trim(rows[i]),p=line.indexOf(":");if(p<=0)continue;
+    let key=lower(trim(line.substring(0,p))),val=trim(line.substring(p+1));
+    if(key=="set-cookie"||key=="set-cookie2"||key=="proxy-authenticate"||key=="connection"||key=="transfer-encoding"||key.length>128||val.length>8192)continue;
+    if(!all&&!headerTokenContains("cache-control,content-language,content-length,content-type,expires,last-modified,pragma",key)&&!headerTokenContains(exposed,key))continue;
+    if(pairs.length)pairs+=",";
+    pairs+="[\""+jsonEscapeText(key)+"\",\""+jsonEscapeText(val)+"\"]";
+    if(pairs.length>32768)break;
+  }
+  return "{\"url\":\""+jsonEscapeText(req.url)+"\",\"mime\":\""+jsonEscapeText(rendererMime(r))+"\",\"headers\":["+pairs+"]}";
+}
+function rendererFetchRespond(owner:BrowserTab,r:BrowserResource,status:i32,body:Uint8Array):void{if(owner.rendererId<0||r.fetchIds.length==0)return;let mime=status>0&&r.responseMeta.length?r.responseMeta:rendererMime(r),mb=String.UTF8.encode(mime);for(let i=0;i<r.fetchIds.length;i++)host_web_renderer_fetch_respond(owner.rendererId,r.fetchIds[i],status,changetype<usize>(mb),mb.byteLength,body.dataStart,body.length);r.fetchIds.length=0;}
 function rendererQueueFetch(owner:BrowserTab,url:string,requestId:i32,method:string="GET",headers:string="",body:Uint8Array=new Uint8Array(0),mode:string="cors",credentials:string="same-origin",destination:string="fetch"):void{let resolved=resolveRelative(owner.url,url),m=method.toUpperCase();if(!resolved.valid||m.length==0){let empty=new Uint8Array(0),dummy=new BrowserResource();dummy.fetchIds.push(requestId);rendererFetchRespond(owner,dummy,0,empty);return;}if((m=="GET"||m=="HEAD")&&headers.length==0&&body.length==0&&destination=="resource")for(let i=0;i<owner.resources.length;i++)if(owner.resources[i].url==resolved.raw&&owner.resources[i].requestMethod=="GET"){let r=owner.resources[i];if(r.state==RESOURCE_READY){r.fetchIds.push(requestId);rendererFetchRespond(owner,r,r.statusCode>0?r.statusCode:200,m=="HEAD"?new Uint8Array(0):r.body);}else if(r.state==RESOURCE_FAILED){r.fetchIds.push(requestId);rendererFetchRespond(owner,r,0,new Uint8Array(0));}else r.fetchIds.push(requestId);return;}let id=queueDynamicResource(owner,resolved.raw,requestId,m,headers,body,mode,credentials,destination);if(id>=0)pumpResourceScheduler(owner);else{let dummy=new BrowserResource();dummy.fetchIds.push(requestId);rendererFetchRespond(owner,dummy,0,new Uint8Array(0));devConsole(owner,id==-3?"Blocked cross-origin request in same-origin mode":"Blocked invalid renderer request",1);}}
 function rendererMaybeCommit(owner:BrowserTab):void{if(owner.rendererId<0||owner.rendererCommitted)return;let waitingCritical=false;for(let i=0;i<owner.resources.length;i++){let r=owner.resources[i];if((r.kind==RESOURCE_CSS||r.kind==RESOURCE_SCRIPT)&&(r.state==RESOURCE_QUEUED||r.state==RESOURCE_LOADING)){waitingCritical=true;break;}}if(waitingCritical&&now_ms()-owner.rendererCreatedAt<8000.0)return;let ok=host_web_renderer_commit(owner.rendererId);if(ok>0){owner.rendererCommitted=true;devConsole(owner,"Chromium progressive render committed; remaining assets stay WASM-routed.",0);}else if(ok<0)devConsole(owner,"Chromium renderer commit failed.",2);}
 function finalizeResourceRequest(req:BrowserTab):void{
@@ -1144,8 +1177,16 @@ function finalizeResourceRequest(req:BrowserTab):void{
     if(req.statusCode>=200&&req.statusCode<300&&originOk&&credentialOk&&methodOk&&headersOk){r.state=RESOURCE_READY;target.state=RESOURCE_QUEUED;devConsole(owner,"CORS preflight accepted for "+target.requestMethod+" "+target.url,0);}else{r.state=RESOURCE_FAILED;target.state=RESOURCE_FAILED;target.error="CORS preflight rejected";rendererFetchRespond(owner,target,0,new Uint8Array(0));owner.resourcesFailed++;devConsole(owner,"Blocked cross-origin request · preflight rejected for "+target.url,2);}removeResourceRequest(req);pumpResourceScheduler(owner);return;
   }
   if(r.corsRequired){let allow=trim(headerValue(req.responseHeaders,"access-control-allow-origin")),credentialOk=r.requestCredentials!="include"||lower(trim(headerValue(req.responseHeaders,"access-control-allow-credentials")))=="true",ok=(allow==r.requestOrigin||(allow=="*"&&r.requestCredentials!="include"))&&credentialOk;if(!ok){rendererFetchRespond(owner,r,0,new Uint8Array(0));r.state=RESOURCE_FAILED;r.error="CORS origin policy rejected response";owner.resourcesFailed++;devConsole(owner,"Blocked cross-origin response from "+r.url+" · CORS did not authorize "+r.requestOrigin,2);removeResourceRequest(req);pumpResourceScheduler(owner);return;}}
+  if(r.fetchIds.length)r.responseMeta=responseMetadata(r,req);
   if(req.statusCode<200||req.statusCode>=300){r.body=req.body;r.contentType=req.contentType;rendererFetchRespond(owner,r,req.statusCode,r.body);r.state=RESOURCE_FAILED;r.error="HTTP "+req.statusCode.toString();owner.resourcesFailed++;devConsole(owner,"Failed "+resourceKindName(r.kind)+": "+r.url+" · "+r.error,2);removeResourceRequest(req);pumpResourceScheduler(owner);return;}
   if(owner.resourceBytes+req.body.length>RESOURCE_CACHE_LIMIT){rendererFetchRespond(owner,r,0,new Uint8Array(0));r.state=RESOURCE_FAILED;r.error="page resource cache limit exceeded";owner.resourcesFailed++;devConsole(owner,"Blocked "+r.url+" · cache limit",2);removeResourceRequest(req);return;}
+  if(r.fetchIds.length>0&&(host_web_renderer_capabilities()&1)!=0){
+    r.state=RESOURCE_READY;owner.resourcesReady++;
+    rendererFetchRespond(owner,r,req.statusCode,req.body);
+    r.requestBody=new Uint8Array(0);r.responseMeta="";
+    devConsole(owner,"HTTP "+r.statusCode.toString()+" · "+r.requestDestination+" · "+r.bytes.toString()+" B · "+formatMs(r.completedAt-r.startedAt)+" · "+r.url.split("?")[0],0);
+    removeResourceRequest(req);pumpResourceScheduler(owner);needsRender=true;return;
+  }
   r.body=req.body;r.state=RESOURCE_READY;owner.resourceBytes+=r.body.length;owner.resourcesReady++;rendererPut(owner,r);rendererFetchRespond(owner,r,req.statusCode,r.body);
   if(r.kind==RESOURCE_CSS){let css=String.UTF8.decode(r.body.buffer),rules=parseCssStylesheet(css);for(let i=0;i<rules.length;i++){rules[i].order=owner.cssRules.length;owner.cssRules.push(rules[i]);}owner.cssRuleCount=owner.cssRules.length;scanCssResourceUrls(owner,css,r.url);computeDomStyles(owner.rootDom,owner.cssRules,null);layoutDocument(owner);devConsole(owner,"Loaded stylesheet: "+r.url+" ("+rules.length.toString()+" rules)",0);}
   else if(r.kind==RESOURCE_SCRIPT){let js=String.UTF8.decode(r.body.buffer);scanModuleImports(owner,js,r.url);executeBrowserScript(owner,js,owner.rootDom,r.url);}
@@ -1221,6 +1262,18 @@ export function webRendererEvent(rendererId:i32,pending:i32):void{
     else if(kind=="websocket-close"){let w=webSocketById(rendererId,jsonIntValue(json,"socketId"));if(w!=null){let code=jsonIntValue(json,"code"),reason=jsonField(json,"reason"),rb=utf8Bytes(reason),payload=new Uint8Array(2+rb.length);payload[0]=<u8>(code>>8);payload[1]=<u8>code;if(rb.length)memory.copy(payload.dataStart+2,rb.dataStart,<usize>rb.length);if(webSocketWrite(w,8,payload)){w.state=2;w.closeStarted=now_ms();}else webSocketRemove(w,1006,"close write failed",false);}}
     else if(kind=="blocked-network")devConsole(owner,"Blocked renderer network API: "+message+(url.length?" · "+url:""),1);
     else if(kind=="missing-resource")devConsole(owner,"Renderer resource unavailable: "+url,1);
+    else if(kind=="render-metrics"){
+      owner.domNodeCount=jsonIntValue(json,"nodes");owner.scriptCount=jsonIntValue(json,"scripts");
+      owner.cssRuleCount=jsonIntValue(json,"rules");owner.nativeSheets=jsonIntValue(json,"sheets");
+      owner.brokenImages=jsonIntValue(json,"broken");owner.viewport=jsonIntValue(json,"viewport");
+      owner.nativeSample=jsonIntValue(json,"elapsed");needsRender=true;
+    }
+    else if(kind=="history"&&url.length&&sameOrigin(parseUrl(owner.url),parseUrl(url))){
+      owner.displayUrl=url;owner.url=url;
+      if(message.length)owner.title=message.substring(0,minI(256,message.length));
+      if(owner.id==tabNow().id&&!addressFocused)addressDraft=url;
+      needsRender=true;
+    }
     else if(kind=="service-worker")devConsole(owner,"Service Worker "+message+(url.length?" · "+url:""),0);
     else if(kind=="dom-ready"||kind=="load"||kind=="committed"||kind=="hydrated")devConsole(owner,"Renderer "+kind+(message.length?" · "+message:"")+(url.length?" · "+url:""),0);
     else if(kind=="navigate"&&url.length){let method=jsonField(json,"method");if(method.length&&method!="GET")devConsole(owner,"Form navigation "+method+" is routed as a document request in the next navigation stage.",1);navigate(owner,url,true);needsRender=true;return;}
@@ -1651,8 +1704,14 @@ function appendDomText(t:BrowserTab,parent:DomNode,text:string):void{
 function parseHtmlDocument(t: BrowserTab, html: string): void {
   let parseStart=now_ms();
   t.rootDom = new DomNode("#document");t.rootDom.uid=0;t.hasDomTree=true;t.consoleLines.length=0;t.consoleKinds.length=0;t.domNodeCount=1;t.cssRuleCount=0;t.scriptCount=0;t.parseErrorCount=0;t.cssRules.length=0;
-  let title=extractTitle(html);if(title.length)t.title=title;
+  t.nativeSheets=0;t.brokenImages=0;t.viewport=0;t.nativeSample=0;
+  let title=extractTitle(html.substring(0,minI(html.length,65536)));if(title.length)t.title=title;
   prepareProductionRenderer(t,html);
+  if(t.rendererId>=0&&(host_web_renderer_capabilities()&1)!=0){
+    // A single parser owns the live tree and queues actual resource demand.
+    // Do not parse JS, base64 data or CSS a second time in AssemblyScript.
+    t.parseDurationMs=now_ms()-parseStart;rendererMaybeCommit(t);return;
+  }
   let lowerHtml=lower(html),globalCss=new Array<CssRule>(),scripts=new Array<string>();
 
   let stylePos=0;
@@ -1862,9 +1921,31 @@ function drawSide(t:BrowserTab):void{
   if(sidePanel==1){for(let i=t.history.length-1;i>=0&&y<HEIGHT-40;i--){drawUnicodeText(ellipsis(t.history[i],36),x+18,y,260,12,i==t.historyIndex?C_BLUE:C_TEXT,16);y+=24;}return;}
   if(sidePanel==2){for(let i=0;i<bookmarks.length&&y<HEIGHT-40;i++){drawUnicodeText(ellipsis(bookmarkTitles[i].length?bookmarkTitles[i]:bookmarks[i],34),x+18,y,260,12,C_LINK,16);drawUnicodeText(ellipsis(bookmarks[i],38),x+18,y+15,260,9,C_MUTED,16);y+=42;}if(bookmarks.length==0)drawUnicodeText("No bookmarks yet",x+18,y,260,12,C_MUTED,16);return;}
   if(sidePanel==3){let lines=new Array<string>(),tc=tlsFind(t.id);lines.push("State: "+t.state.toString());lines.push("Socket: "+t.socketId.toString());if(tc){lines.push("TLS: 1.3 / "+tc.cipher);lines.push("ALPN: "+tc.protocol);lines.push("Cert path: "+(tc.chainTrusted?"trusted":"validating"));lines.push("Peer: "+ellipsis(tc.peerSummary,34));}lines.push("Status: "+t.statusCode.toString());lines.push("Sent: "+t.bytesSent.toString()+" B");lines.push("Received: "+t.bytesReceived.toString()+" B");lines.push("Content: "+t.contentType);lines.push("Header bytes: "+t.headerEnd.toString());lines.push("TTFB: "+(t.firstByteAt>0?formatMs(t.firstByteAt-t.requestStarted):"-"));lines.push("Total: "+(t.completedAt>0?formatMs(t.completedAt-t.requestStarted):"-"));if(transportInfo.length)lines.push("Transport: "+ellipsis(transportInfo,42));for(let i=0;i<lines.length;i++){drawUnicodeText(lines[i],x+18,y,260,12,C_TEXT,16);y+=22;}y+=8;drawUnicodeText("REQUEST HEADERS",x+18,y,260,11,C_MUTED,16);y+=20;let q=wrapLines(t.requestHeaders,38);for(let i=0;i<q.length&&y<HEIGHT-40;i++){drawUnicodeText(q[i],x+18,y,260,10,C_MUTED,24);y+=17;}return;}
-  let metrics=new Array<string>();metrics.push("DOM nodes: "+t.domNodeCount.toString());metrics.push("CSS rules: "+t.cssRuleCount.toString());metrics.push("Scripts: "+t.scriptCount.toString()+" · "+(t.rendererId>=0?(t.rendererCommitted?"Chromium committed":"Chromium staging"):(t.jsRealmId>=0?"isolated realm":"framebuffer fallback")));metrics.push("Resources: "+t.resourcesReady.toString()+" ready · "+activeResourceCount(t.id).toString()+" active · "+t.resourcesFailed.toString()+" failed");metrics.push("Resource cache: "+t.resourceBytes.toString()+" B");metrics.push("Trust cache: "+(trustCacheHostReady(parseUrl(t.url).host)?"hit":"miss"));metrics.push("HTML recovery: "+t.parseErrorCount.toString());metrics.push("Parse: "+formatMs(t.parseDurationMs));metrics.push("Layout: "+formatMs(t.layoutDurationMs));
+  let nativeView=t.rendererId>=0&&(host_web_renderer_capabilities()&1)!=0;
+  let metrics=new Array<string>();
+  if(nativeView){
+    metrics.push("WebView · "+t.viewport.toString()+"px · sampled "+t.nativeSample.toString()+"ms");
+    metrics.push("DOM elements: "+t.domNodeCount.toString()+" · scripts: "+t.scriptCount.toString());
+    metrics.push("Sheets: "+t.nativeSheets.toString()+" · top-level rules: "+t.cssRuleCount.toString());
+    metrics.push("Broken images: "+t.brokenImages.toString());
+    metrics.push("Resources: "+t.resourcesReady.toString()+" ready · "+t.resourcesFailed.toString()+" failed");
+    metrics.push("Active: "+activeResourceCount(t.id).toString());
+  }else{
+    metrics.push("DOM nodes: "+t.domNodeCount.toString());metrics.push("CSS rules: "+t.cssRuleCount.toString());metrics.push("Scripts: "+t.scriptCount.toString()+" · "+(t.rendererId>=0?(t.rendererCommitted?"Chromium committed":"Chromium staging"):(t.jsRealmId>=0?"isolated realm":"framebuffer fallback")));metrics.push("Resources: "+t.resourcesReady.toString()+" ready · "+activeResourceCount(t.id).toString()+" active · "+t.resourcesFailed.toString()+" failed");metrics.push("Resource cache: "+t.resourceBytes.toString()+" B");metrics.push("Trust cache: "+(trustCacheHostReady(parseUrl(t.url).host)?"hit":"miss"));metrics.push("HTML recovery: "+t.parseErrorCount.toString());metrics.push("Parse: "+formatMs(t.parseDurationMs));metrics.push("Layout: "+formatMs(t.layoutDurationMs));
+  }
   for(let i=0;i<metrics.length;i++){drawUnicodeText(metrics[i],x+18,y,260,11,C_TEXT,16);y+=18;}y+=6;drawUnicodeText("CONSOLE",x+18,y,260,11,C_MUTED,16);y+=18;
   let start=maxI(0,t.consoleLines.length-6);for(let i=start;i<t.consoleLines.length&&y<HEIGHT-220;i++){let color=t.consoleKinds[i]==2?C_RED:(t.consoleKinds[i]==1?C_AMBER:C_TEXT);let rows=wrapLines(t.consoleLines[i],38);for(let r=0;r<rows.length&&y<HEIGHT-220;r++){drawUnicodeText(rows[r],x+18,y,260,10,color,16);y+=15;}}
+  if(nativeView){
+    y+=12;drawUnicodeText("REQUEST FAILURES",x+18,y,260,11,C_MUTED,16);y+=22;
+    let found=false;
+    for(let i=t.resources.length-1;i>=0&&y<HEIGHT-68;i--){
+      let r=t.resources[i];if(r.state!=RESOURCE_FAILED)continue;found=true;
+      drawUnicodeText(ellipsis(r.requestDestination+" · "+r.error,38),x+18,y,260,11,C_RED,16);
+      drawUnicodeText(ellipsis(r.url.split("?")[0],39),x+18,y+16,260,10,C_TEXT,16);y+=40;
+    }
+    if(!found)drawUnicodeText("No failed resources",x+18,y,260,11,C_MUTED,16);
+    return;
+  }
   y+=5;drawUnicodeText("ELEMENTS",x+18,y,260,11,C_MUTED,16);y+=18;drawDomInspector(t.rootDom,x+10,y,0);
 }
 
@@ -1958,7 +2039,7 @@ function publishSystemContract():void{
   rendererServiceId=publishService("os.web.renderer","2.0.0","Isolated native-origin Chromium renderer with WASM-routed network", "[{\"name\":\"health\","+io+"},{\"name\":\"status\","+io+"}]");
   websocketServiceId=publishService("os.websocket.client","1.0.0","WASM-owned RFC 6455 client with Service Fabric events", "[{\"name\":\"health\","+io+"},{\"name\":\"open\","+io+",\"events\":[\"socket.*\"]},{\"name\":\"send\","+io+"},{\"name\":\"close\","+io+"}]");
 }
-function publishFinalAppManifest():void{OsApp.publishManifest("{\"schema\":\"wasmos.app/1\",\"id\":\"wasmos.system.browser\",\"name\":\"Browser\",\"version\":\"6.3.0\",\"kind\":\"application\",\"role\":\"Packet-owned browser and reusable web platform provider\",\"summary\":\"WASM owns TLS 1.3, X.509, HTTP/1.1, pooled HTTP/2, CORS, resources and RFC 6455; Tauri supplies networkless native origin partitions and Chromium rendering.\",\"permissions\":{\"required\":[{\"name\":\"network.raw\",\"scopes\":{\"hosts\":[\"*\"],\"ports\":[80,443]}},{\"name\":\"crypto.primitives\"},{\"name\":\"service.publish\"}],\"optional\":[\"download\"]},\"provides\":{\"atoms\":[\"web.open\",\"http2.pool.multiplexed\",\"web.origin.cors\",\"web.renderer.native-origin\",\"web.storage.origin-persistent\",\"web.service-worker\",\"websocket.rfc6455.packet-owned\"],\"services\":[{\"name\":\"os.browser\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.engine\",\"version\":\"4.0.0\"},{\"name\":\"os.url\",\"version\":\"1.0.0\"},{\"name\":\"os.origin.policy\",\"version\":\"1.0.0\"},{\"name\":\"os.http.client\",\"version\":\"2.0.0\"},{\"name\":\"os.tls.client\",\"version\":\"2.0.0\"},{\"name\":\"os.web.resource\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.tabs\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.bookmarks\",\"version\":\"1.0.0\"},{\"name\":\"os.cookie.jar\",\"version\":\"1.0.0\"},{\"name\":\"os.web.renderer\",\"version\":\"2.0.0\"},{\"name\":\"os.websocket.client\",\"version\":\"1.0.0\"}]},\"limitations\":[\"WebTransport unavailable until a WASM QUIC stack exists\",\"WebRTC unavailable until WASM ICE, DTLS, SRTP, SCTP and media pipelines exist\"],\"requires\":{\"services\":[]},\"ui\":{\"headless\":false,\"settings\":true},\"lifecycle\":{\"restart\":\"on-failure\"}}");}
+function publishFinalAppManifest():void{OsApp.publishManifest("{\"schema\":\"wasmos.app/1\",\"id\":\"wasmos.system.browser\",\"name\":\"Browser\",\"version\":\"7.0.0\",\"kind\":\"application\",\"role\":\"Packet-owned browser and reusable web platform provider\",\"summary\":\"WASM owns TLS 1.3, X.509, HTTP/1.1, pooled HTTP/2, CORS, resources and RFC 6455; Tauri supplies networkless native origin partitions and Chromium rendering.\",\"permissions\":{\"required\":[{\"name\":\"network.raw\",\"scopes\":{\"hosts\":[\"*\"],\"ports\":[80,443]}},{\"name\":\"crypto.primitives\"},{\"name\":\"service.publish\"}],\"optional\":[\"download\"]},\"provides\":{\"atoms\":[\"web.open\",\"http2.pool.multiplexed\",\"web.origin.cors\",\"web.renderer.native-origin\",\"web.storage.origin-persistent\",\"web.service-worker\",\"websocket.rfc6455.packet-owned\"],\"services\":[{\"name\":\"os.browser\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.engine\",\"version\":\"4.0.0\"},{\"name\":\"os.url\",\"version\":\"1.0.0\"},{\"name\":\"os.origin.policy\",\"version\":\"1.0.0\"},{\"name\":\"os.http.client\",\"version\":\"2.0.0\"},{\"name\":\"os.tls.client\",\"version\":\"2.0.0\"},{\"name\":\"os.web.resource\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.tabs\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.bookmarks\",\"version\":\"1.0.0\"},{\"name\":\"os.cookie.jar\",\"version\":\"1.0.0\"},{\"name\":\"os.web.renderer\",\"version\":\"2.0.0\"},{\"name\":\"os.websocket.client\",\"version\":\"1.0.0\"}]},\"limitations\":[\"WebTransport unavailable until a WASM QUIC stack exists\",\"WebRTC unavailable until WASM ICE, DTLS, SRTP, SCTP and media pipelines exist\"],\"requires\":{\"services\":[]},\"ui\":{\"headless\":false,\"settings\":true},\"lifecycle\":{\"restart\":\"on-failure\"}}");}
 
 export function appInit(w:i32,h:i32,dpr:f64):void{}
 export function appStart():void{

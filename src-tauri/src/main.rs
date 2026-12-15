@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod packets;
+mod routes;
 use base64::Engine;
 use std::collections::HashMap;
 use std::net::TcpListener as StdTcpListener;
@@ -49,7 +50,9 @@ fn stage_assets(label: &str, token: &str, html: String, initial: Vec<InitialAsse
         assets.insert(format!("p-{index}"), BridgeAsset { content_type: asset.mime, bytes });
     }
     let prefix = format!("http://{label}.localhost:{RENDERER_BRIDGE_PORT}/__wasmos__/{token}/asset/");
-    let rendered = html.replace(&format!("wasmos-asset:{token}/"), &prefix).into_bytes();
+    let rendered = html.replace(&format!("wasmos-asset:{token}/"), &prefix)
+        .replace(&format!("wasmos-local:{token}"), &format!("http://{label}.localhost:{RENDERER_BRIDGE_PORT}"))
+        .into_bytes();
     if rendered.len() > RENDERER_DOCUMENT_LIMIT { return Err("oversized rendered document".into()); }
     Ok((rendered, assets))
 }
@@ -134,13 +137,15 @@ fn response_bytes(
 }
 
 async fn handle_renderer_bridge_connection(
+    app: AppHandle,
     mut stream: TcpStream,
     documents: Arc<RwLock<HashMap<String, BridgeDocument>>>,
 ) {
     let mut request = Vec::with_capacity(4096);
     let mut chunk = [0u8; 4096];
     while request.len() < 64 * 1024 {
-        match stream.read(&mut chunk).await {
+        match tokio::time::timeout(std::time::Duration::from_secs(10), stream.read(&mut chunk))
+            .await.unwrap_or(Ok(0)) {
             Ok(0) | Err(_) => return,
             Ok(n) => {
                 request.extend_from_slice(&chunk[..n]);
@@ -191,6 +196,7 @@ async fn handle_renderer_bridge_connection(
         )
     } else if !matches!(method, "GET" | "HEAD")
         || !valid_bridge_component(label, 32)
+        || host != format!("{label}.localhost:{RENDERER_BRIDGE_PORT}")
         || segments.len() < 5
         || segments[1] != "__wasmos__"
     {
@@ -213,6 +219,9 @@ async fn handle_renderer_bridge_connection(
                     ],
                     method == "HEAD",
                 )
+            } else if kind == "r" && method == "GET" {
+                drop(records);
+                routes::resource(&app, token, path, &header).await.unwrap_or_else(fallback)
             } else if kind == "asset" {
                 if let Some(asset) = document.assets.get(name) {
                     response_bytes(
@@ -241,6 +250,7 @@ async fn handle_renderer_bridge_connection(
 }
 
 fn start_renderer_origin_bridge(
+    app: AppHandle,
     documents: Arc<RwLock<HashMap<String, BridgeDocument>>>,
 ) -> Result<(), String> {
     let listener = StdTcpListener::bind(("127.0.0.1", RENDERER_BRIDGE_PORT))
@@ -256,7 +266,7 @@ fn start_renderer_origin_bridge(
         };
         while let Ok((stream, _)) = listener.accept().await {
             let records = Arc::clone(&documents);
-            tokio::spawn(handle_renderer_bridge_connection(stream, records));
+            tokio::spawn(handle_renderer_bridge_connection(app.clone(), stream, records));
         }
     });
     Ok(())
@@ -333,6 +343,7 @@ async fn renderer_origin_publish_asset(
 
 #[tauri::command]
 async fn renderer_origin_remove(
+    jobs: State<'_, routes::Router>,
     state: State<'_, AppState>,
     target_origin: String,
     token: String,
@@ -343,6 +354,7 @@ async fn renderer_origin_remove(
         .write()
         .await
         .remove(&bridge_key(&label, &token));
+    jobs.remove(&token);
     packets::revoke(&state, &bridge_key(&label, &token)).await;
     Ok(())
 }
@@ -604,8 +616,9 @@ fn main() {
             udp_sockets: Arc::new(Mutex::new(HashMap::new())),
             renderer_documents: Arc::clone(&renderer_documents),
         })
-        .setup(move |_app| {
-            start_renderer_origin_bridge(Arc::clone(&renderer_documents)).map_err(|error| {
+        .manage(routes::Router::default())
+        .setup(move |app| {
+            start_renderer_origin_bridge(app.handle().clone(), Arc::clone(&renderer_documents)).map_err(|error| {
                 std::io::Error::new(std::io::ErrorKind::Other, error)
             })?;
             Ok(())
@@ -615,6 +628,7 @@ fn main() {
             udp_open, udp_send, udp_close,
             open_devtools,
             renderer_origin_publish,
+            routes::renderer_resource_reply,
             renderer_origin_publish_asset,
             renderer_origin_remove,
             packets::packet_open, packets::packet_bind,
