@@ -1,4 +1,57 @@
-<h1>Diagnostic Terminal</h1><p>Commands: help, apps, services, graph, files, clear</p><form><input aria-label="Command" autocomplete="off"><button>Run</button></form><pre aria-live="polite"></pre><script>
-document.querySelector('form').onsubmit=async e=>{e.preventDefault();const i=document.querySelector('input'),o=document.querySelector('pre'),cmd=i.value.trim();i.value='';if(cmd==='clear'){o.textContent='';return;}try{let reply;
-if(cmd==='help')reply='help, apps, services, graph, files, clear';else if(cmd==='files')reply=await wasmos.call('files');else if(['apps','services','graph'].includes(cmd)){const g=await wasmos.call('graph');reply=cmd==='graph'?g:g[cmd];}else reply='Unknown command';o.textContent=(o.textContent+'\n> '+cmd+'\n'+(typeof reply==='string'?reply:JSON.stringify(reply,null,2))).slice(-48000);}catch(x){o.textContent+='\n'+x.message;}};
+<style>
+:root{color-scheme:dark;--ink:#e7f2ff;--mute:#96aeca;--accent:#73ead7;--rule:#283b52;--paper:#122339;--wash:#0b1525}
+body{direction:ltr;display:flex;flex-direction:column;height:100dvh;padding:0;font:14px/1.6 var(--mono)}
+header{padding:16px 20px;margin:0;border-bottom:1px solid var(--rule);background:#101e32}h1{font-size:16px;letter-spacing:0}
+#out{flex:1;overflow:auto;padding:16px 20px}pre{margin-bottom:8px;font-size:14px}.command{color:#73ead7}.bad{color:#ff9ea8}
+.commandline{padding:12px 18px;background:var(--paper);border-top:1px solid var(--rule);color:var(--accent)}input{color:#fff;padding:6px;border-color:transparent}
+footer{padding:6px 18px;color:var(--mute);font-size:12px}#dir{overflow-wrap:anywhere}
+</style>
+<header><div><span class="tag">WASM OS / console</span><h1>Shared workspace</h1></div>
+<div class="tools"><button id="commands">help</button><button id="clear">clear</button></div></header>
+<div id="out" role="log" aria-label="פלט פקודות"></div>
+<div class="commandline row"><span id="dir">/shared</span> ❯ <input class="grow" aria-label="Command" autofocus autocomplete="off" spellcheck="false" maxlength="8192"><button id="run">↵ Run</button></div>
+<footer>↑ ↓ History · Tab Complete · UTF-8 · WASMOS only</footer>
+<script>
+const {$,el}=wasmos.ui,out=$('#out'),input=$('input'),call=wasmos.call;
+let cwd='/shared',historyList=[],index=0;
+function print(line,cls=''){const p=el('pre',cls,line);out.append(p);if(out.childElementCount>200)out.firstElementChild.remove();out.scrollTop=out.scrollHeight;}
+function resolve(name=''){
+ const parts=name.startsWith('/')?[]:cwd.split('/').slice(1);
+ for(const part of name.split('/')){
+   if(!part||part==='.')continue;
+   if(part==='..'){if(parts.length<=1)throw Error('Outside /shared');parts.pop();}else parts.push(part);
+ }
+ if(parts[0]!=='shared')throw Error('Outside /shared');return '/'+parts.join('/');
+}
+const commands={
+ help:()=>['pwd · ls [dir] · cd <dir> · cat <file> · mkdir <dir>','write <new-file> <text>  (creates, never overwrites)','apps · open <package-id> · services · date · clear','call <id|service> <method> <JSON>','Example: open wasmos.system.calculator','         call os.math calculate {"expression":"2^8"}'].join('\n'),
+ clear:()=>out.replaceChildren(),date:()=>new Date().toLocaleString(),pwd:()=>cwd,
+ ls:async arg=>{const p=resolve(arg),nodes=await call('files');if(!nodes.some(n=>n.path===p&&n.kind==='dir'))throw Error('Not a directory');
+ return nodes.filter(n=>n.path.slice(0,n.path.lastIndexOf('/'))===p).map(n=>(n.kind==='dir'?'DIR':n.bytes+' B').padEnd(12)+n.path.split('/').pop()).join('\n')||'(empty)';},
+ cd:async arg=>{const p=resolve(arg||'/shared');await commands.ls(p);cwd=p;$('#dir').textContent=p;},
+ mkdir:async arg=>{await call('storage',{action:'mkdir',path:resolve(arg)});return 'Created';},
+ cat:async arg=>{const {data}=await call('storage',{action:'read',path:resolve(arg)});if(data.length>65536||data.includes(0))throw Error('Expected UTF-8 text up to 64 KiB');return new TextDecoder('utf-8',{fatal:true}).decode(data);},
+ write:async arg=>{const m=arg.match(/^(\S+)\s+([\s\S]+)/);if(!m)throw Error('write <new-file> <text>');await call('storage',{action:'write',path:resolve(m[1]),data:new TextEncoder().encode(m[2])});return 'Saved';},
+ apps:async()=> (await call('graph')).apps.map(a=>(a.running?'● ':'○ ')+a.appId+'  '+a.name).join('\n'),
+ open:async id=>await call('manage',{action:'open',id})?'Opened':'Cancelled',
+ services:async()=> (await call('graph')).services.map(s=>s.id+'  '+s.name+'@'+s.version+'  '+s.provider).join('\n')||'(no providers)',
+ call:async arg=>{const m=arg.match(/^(\S+)\s+(\S+)(?:\s+(.+))?$/);if(!m)throw Error('call <id|service> <method> <JSON>');
+ const list=(await call('graph')).services.filter(s=>s.name===m[1]||String(s.id)===m[1]);
+ if(list.length!==1)throw Error('Select one provider using services and the numeric ID');
+ return JSON.stringify(await call('invoke',{id:list[0].id,method:m[2],payload:JSON.parse(m[3]||'{}')}),null,2);}
+};
+$('#run').onclick=async e=>{
+ e.preventDefault();const line=input.value.trim();if(!line||input.disabled)return;
+ print(cwd+' ❯ '+line,'command');historyList.push(line);if(historyList.length>100)historyList.shift();index=historyList.length;
+ input.value='';input.disabled=true;const [cmd,...args]=line.split(' ');
+ try{if(!Object.hasOwn(commands,cmd))throw Error('Unknown command. Type help.');const res=await commands[cmd](args.join(' ').trim());if(res!==undefined)print(res);}
+ catch(e){print(e.message,'bad');}finally{input.disabled=false;input.focus();}
+};
+input.onkeydown=e=>{
+ if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('#run').click();return;}
+ if(e.key==='Tab'&&input.value&&!input.value.includes(' ')){const matches=Object.keys(commands).filter(x=>x.startsWith(input.value));if(matches.length===1){e.preventDefault();input.value=matches[0]+' ';}}
+ if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();index=Math.min(historyList.length,Math.max(0,index+(e.key==='ArrowUp'?-1:1)));input.value=historyList[index]||'';}
+};
+$('#commands').onclick=()=>print(commands.help());$('#clear').onclick=commands.clear;
+print('WASMOS · interactive console','command');print(commands.help());
 </script>

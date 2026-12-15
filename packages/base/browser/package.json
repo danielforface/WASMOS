@@ -1,8 +1,12 @@
 {
   "id": "wasmos.system.browser",
   "name": "Browser",
-  "version": "6.2.1",
+  "version": "6.3.0",
   "format": "assemblyscript",
   "capabilities": [],
-  "services": []
+  "services": [],
+  "icon": {
+    "color": "#107394",
+    "path": "M22 12A10 10 0 1 0 2 12A10 10 0 1 0 22 12 M2 12H22M12 2C6 6 6 18 12 22C18 18 18 6 12 2"
+  }
 }

@@ -1,3 +1,75 @@
-<h1>Service Graph</h1><p>Live registrations, dependency edges and in-flight calls.</p><pre></pre><script>
-async function refresh(){try{const g=await wasmos.call('graph');document.querySelector('pre').textContent=['PROVIDERS',...g.services.map(s=>s.provider+' → '+s.name+'@'+s.version),'','DEPENDENCIES',...g.dependencies.map(d=>d.appId+' → '+d.service+(d.satisfied?' ✓':' (missing)')),'','CONNECTIONS',...g.connections.map(c=>c.from+' → '+c.service+' → '+c.to)].join('\n');}catch(e){document.querySelector('pre').textContent=e.message;}}refresh();setInterval(refresh,2000);
+<style>
+:root{--accent:#2654a6}.split{grid-template-columns:1.1fr 1fr}
+#map{padding:20px 12px 20px;display:grid;gap:12px;background:radial-gradient(#d9e3f0 1px,transparent 1px) 0 0/14px 14px}
+.edge{display:grid;grid-template-columns:minmax(0,1fr) 32px minmax(0,1.2fr);direction:ltr;align-items:center;gap:0}
+.edge>span,.edge button{display:block;text-align:center;font-size:12px;overflow-wrap:anywhere;background:white;padding:11px 6px;border:1px solid var(--rule);border-radius:9px}
+.edge button{font-family:var(--mono);color:var(--accent)}.edge button[aria-pressed=true]{color:white;background:var(--accent)}
+.edge i{height:2px;background:#7198cc;position:relative}.edge i:after{position:absolute;top:-4px;right:0;content:"";border:5px solid transparent;border-left:7px solid #7198cc;border-right:0}
+#output{background:#142648;color:#e1f2ff;border-radius:10px;overflow:auto;max-height:195px;padding:12px}#service{overflow-wrap:anywhere}
+#map{max-height:calc(100dvh - 167px)}@media(max-width:630px){.split{grid-template-columns:1fr}#map{max-height:180px}}
+</style>
+<header><div><span class="tag">Service Fabric / Inspector</span><h1>מפת השירותים</h1></div>
+<div class="tools"><span class="pill dot" id="stats"></span><button id="refresh">רענון</button></div></header>
+<main class="split">
+<section class="sheet"><div class="pad rule row"><input id="q" type="search" placeholder="חיפוש ספק או שירות…" aria-label="חיפוש" class="grow"></div><div id="map" class="list"></div></section>
+<div class="stack">
+<section class="card stack" id="inspector" hidden>
+<div class="between"><h2 id="service" dir="ltr"></h2><small id="version"></small></div>
+<small id="info"></small><div class="row"><label for="method">פעולה</label><input id="method" class="mono grow" dir="ltr" placeholder="method" list="methods" autocomplete="off"><datalist id="methods"></datalist></div>
+<textarea id="body" dir="ltr" aria-label="JSON" spellcheck="false" class="mono" rows="3">{}</textarea>
+<div class="tools"><button id="invoke" class="primary">שליחת בקשה</button><button id="cancel" disabled>ביטול</button><small id="status" dir="ltr" role="status"></small></div>
+<pre id="output" hidden></pre></section>
+<section class="card stack"><h2>תלויות וקריאות פעילות</h2><div id="deps" class="stack"></div></section>
+</div></main>
+<script>
+const {$,el,button,watch,run,note}=wasmos.ui,call=wasmos.call;
+let g,id=-1,stamp='',busy=false;
+function inspect(s){
+ if(busy)return;
+ id=s.id;$('#inspector').hidden=false;$('#service').textContent=s.name;$('#version').textContent='v'+s.version+' · #'+s.id;
+ const methods=s.contract?.methods?.map(x=>x.name)||Object.keys(s.manifest?.methods||{});
+ $('#methods').replaceChildren(...methods.map(m=>new Option(m,m)));
+ $('#method').value=methods[0]||'';$('#body').value=s.name==='os.math'?'{"expression":"2^8"}':'{}';
+ $('#status').textContent='';$('#output').hidden=true;
+ for(const b of document.querySelectorAll('.edge button'))b.setAttribute('aria-pressed',String(b.dataset.id===String(id)));
+ live();
+}
+function live(){
+ const service=g.services.find(s=>s.id===id),deps=$('#deps');
+ if(service)$('#info').textContent=service.provider+' · '+service.load.active+' פעילים · '+service.load.queued+' בתור';
+ deps.replaceChildren();
+ for(const d of g.dependencies)deps.append(el('code',d.satisfied?'':'bad',d.appId+' → '+d.service+(d.satisfied?' ✓':' ✕')));
+ for(const c of g.connections.filter(c=>[0,1].includes(c.state)))deps.append(el('code','',c.from+' → '+c.service));
+ if(!deps.children.length)deps.append(el('small','','אין תלויות מוצהרות או קריאות פעילות'));
+ $('#stats').textContent=g.services.length+' שירותים';
+}
+function draw(){
+ if(!g)return;
+ const q=$('#q').value.toLowerCase(),map=$('#map'),rows=g.services.filter(s=>(s.provider+' '+s.name).toLowerCase().includes(q));
+ map.replaceChildren();
+ for(const s of rows){
+   const edge=el('div','edge'),b=button(s.name,()=>inspect(s));
+   b.dataset.id=s.id;b.setAttribute('aria-pressed',String(s.id===id));
+   edge.append(el('span','',s.provider),el('i'),b);map.append(edge);
+ }
+ if(!rows.length)map.append(el('div','empty','לא נמצאו שירותים. פתחו יישום שמפרסם שירות כדי לבדוק אותו כאן.'));
+ if(!busy&&!rows.some(s=>s.id===id)){
+   if(rows.length)inspect(rows[0]);else{$('#inspector').hidden=true;id=-1;}
+ }
+}
+const refresh=watch(async()=>{
+ g=await call('graph');const sig=g.services.map(x=>x.id).join(',');
+ if(sig!==stamp||!$('#map').children.length){draw();stamp=sig;}live();
+},2000);
+$('#refresh').onclick=refresh;$('#q').oninput=draw;
+$('#invoke').onclick=run(async()=>{
+ let payload;try{payload=JSON.parse($('#body').value);}catch{return note('יש לתקן את מבנה ה־JSON',true);}
+ const method=$('#method').value.trim();if(!method)return note('בחרו פעולה',true);
+ busy=$('#invoke').disabled=true;$('#cancel').disabled=false;
+ $('#output').hidden=true;$('#status').textContent='ממתין לתגובה…';
+ try{const r=await call('invoke',{id,method,payload});$('#status').textContent=r.status+' · '+r.elapsed+' ms';$('#output').hidden=false;$('#output').textContent=JSON.stringify(r.body,null,2);}
+ catch(e){$('#status').textContent=e.message;}
+ finally{busy=$('#invoke').disabled=false;$('#cancel').disabled=true;if(!g.services.some(s=>s.id===id))draw();}
+});
+$('#cancel').onclick=run(()=>call('cancel'));
 </script>

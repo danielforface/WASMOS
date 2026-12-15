@@ -1,10 +1,17 @@
 {
   "id": "wasmos.system.files",
   "name": "Files",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "format": "panel",
   "capabilities": [
-    "files"
+    "files",
+    "files.read",
+    "files.write",
+    "export"
   ],
-  "services": []
+  "services": [],
+  "icon": {
+    "color": "#a15708",
+    "path": "M2 6V19Q2 21 4 21H20Q22 21 22 19V8H11L8 4H4Q2 4 2 6ZM3 11H21"
+  }
 }

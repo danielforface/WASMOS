@@ -3,7 +3,7 @@ const PACKAGE_REF = 'https://api.github.com/repos/danielforface/WASMOS/git/ref/h
 const PACKAGE_RAW = 'https://raw.githubusercontent.com/danielforface/WASMOS/';
 const PACKAGE_RELEASE_REVISION = '';
 const PACKAGE_FORMATS = Object.freeze({assemblyscript:'ts',panel:'html',wasm:'wasm'});
-const PACKAGE_CAPS = new Set(['service','graph','files','camera','microphone','wasm','manage']);
+const PACKAGE_CAPS = new Set(['service','graph','files','files.read','files.write','export','camera','microphone','wasm','manage','invoke','launch','notify']);
 const packageHex = b => Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
 const packageSha = async b=>packageHex(await crypto.subtle.digest('SHA-256',b));
 const pkgVersion = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
@@ -20,7 +20,8 @@ export function validatePackage(p) {
   pkgAssert(Array.isArray(p.capabilities) && p.capabilities.length<=PACKAGE_CAPS.size && new Set(p.capabilities).size===p.capabilities.length && p.capabilities.every(c=>PACKAGE_CAPS.has(c)),'unknown or duplicate capability');
   pkgAssert(Array.isArray(p.services) && p.services.length<=16 && (!p.services.length || (p.format==='panel' && p.capabilities.includes('service'))),'invalid service list');
   for(const v of p.services)pkgAssert(v && typeof v.name==='string' && v.name.length<=100 && pkgId.test(v.name) && pkgVersion.test(v.version) && Array.isArray(v.methods) && v.methods.length>0 && v.methods.length<=32 && v.methods.every(m=>typeof m==='string' && /^[a-zA-Z][a-zA-Z0-9.-]{0,63}$/.test(m)), 'invalid service declaration');
-  return {id:p.id,name:p.name,version:p.version,format:p.format,group:p.group,slug:p.slug,path:p.path,bytes:p.bytes,sha256:p.sha256,capabilities:[...p.capabilities],services:p.services.map(s=>({name:s.name,version:s.version,methods:[...s.methods]}))};
+  if(p.icon!==undefined)pkgAssert(p.icon && typeof p.icon.path==='string' && /^[Mm][MmLlHhVvAaCcSsQqTtZz0-9., \-]{1,600}$/.test(p.icon.path) && typeof p.icon.color==='string' && /^#[a-fA-F0-9]{6}$/.test(p.icon.color),'invalid icon');
+  return {id:p.id,name:p.name,version:p.version,format:p.format,group:p.group,slug:p.slug,path:p.path,bytes:p.bytes,sha256:p.sha256,capabilities:[...p.capabilities],services:p.services.map(s=>({name:s.name,version:s.version,methods:[...s.methods]})),...(p.icon?{icon:{path:p.icon.path,color:p.icon.color}}:{})};
 }
 export function validatePackageCatalog(doc) {
   pkgAssert(doc?.schema==='wasmos.packages/1' && Array.isArray(doc.packages) && doc.packages.length>0 && doc.packages.length<=512,'unsupported or empty catalog');

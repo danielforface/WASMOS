@@ -1,4 +1,68 @@
-<h1>Microservices</h1><p>Application-owned services, health and declared dependencies.</p><label>App ID <input id="target" placeholder="Microservice ID"></label><button data-action="stop">Stop service</button><button data-action="remove">Remove service</button><output></output><pre></pre><script>
-for(const b of document.querySelectorAll('button[data-action]'))b.onclick=async()=>{const o=document.querySelector('output');try{const result=await wasmos.call('manage',{id:document.querySelector('input').value.trim(),action:b.dataset.action});o.textContent=result?'Completed':'No change';show();}catch(e){o.textContent=e.message;}};
-async function show(){try{const g=await wasmos.call('graph');const items=g.apps.filter(a=>a.kind==='microservice'||a.services?.length);document.querySelector('pre').textContent=items.length?items.map(a=>a.name+' · '+(a.running?'running':'stopped')+'\n'+JSON.stringify({services:a.services,health:a.health,dependencies:g.dependencies.filter(d=>d.appId===a.appId)},null,2)).join('\n\n'):'No service provider is running.';}catch(e){document.querySelector('pre').textContent=e.message;}}show();setInterval(show,2400);
+<style>
+:root{--accent:#6041aa}.split{grid-template-columns:1fr 1.3fr}
+#detail{overflow-wrap:anywhere}.meter{padding:13px 0;border-top:1px solid var(--rule)}.track{margin-top:8px}
+@media(max-width:620px){.split{grid-template-columns:1fr}}
+</style>
+<header><div><span class="tag">Service Fabric / Hosts</span><h1>ניהול ספקים</h1><p class="sub" id="summary"></p></div>
+<div class="tools"><button id="reload">רענון</button><button id="install" class="primary">הוספת יישומים</button></div></header>
+<main class="split">
+<section class="sheet"><div class="pad rule row"><input class="grow" id="filter" type="search" placeholder="חיפוש לפי שם ספק או שירות…" aria-label="חיפוש ספק"></div><div class="list" id="providers"></div></section>
+<section class="card stack" id="detail"></section>
+</main>
+<script>
+const {$,el,button,run,note,watch}=wasmos.ui,call=wasmos.call;
+let g,current='',stamp='',known=new Set(),busy=false;
+async function change(action,id){
+ if(busy)return;busy=true;
+ try{if(await call('manage',{action,id}))note('הפעולה הושלמה');}
+ finally{busy=false;await refresh();}
+}
+function draw(){
+ if(!g)return;
+ const detail=$('#detail'),list=$('#providers'),q=$('#filter').value.toLowerCase(),offset=list.scrollTop;
+ const providers=g.apps.filter(a=>!a.self&&(a.kind==='microservice'||known.has(a.appId)||a.declares?.length));
+ const rows=providers.filter(a=>[a.name,a.appId,...a.services.map(s=>s.name),...(a.declares||[])].join(' ').toLowerCase().includes(q));
+ $('#summary').textContent=providers.filter(a=>a.running).length+' ספקים פעילים · '+g.services.length+' שירותים רשומים';
+ const a=rows.find(p=>p.appId===current)||rows[0];list.replaceChildren();detail.replaceChildren();
+ if(!a){list.append(el('p','empty','אין ספקים מתאימים'));detail.append(el('p','empty','פתחו יישום שמפרסם שירות, או התקינו ספק נוסף מהקטלוג.'));return;}
+ current=a.appId;
+ for(const p of rows){
+   const item=button('',()=>{current=p.appId;draw();},'item'+(a===p?' active':''));
+   const name=el('span','grow');name.append(el('strong','',p.name),el('small','',p.kind+' · '+p.version));
+   item.append(name,el('span','pill dot '+(p.running?'ok':'muted'),p.running?p.services.length+' שירותים':'כבוי'));list.append(item);
+ }
+ list.scrollTop=offset;
+ const controls=el('div','tools');
+ if(a.installed)controls.append(button(a.running?'מעבר לחלון':'הפעלה',()=>change('open',a.appId),'primary'));
+ if(a.running){
+   if(a.installed)controls.append(button('הפעלה מחדש',()=>change('restart',a.appId)));
+   controls.append(button('עצירה',()=>change('stop',a.appId),'danger'));
+   if(a.kind==='microservice')controls.append(button('הסרה',()=>change('remove',a.appId),'danger'));
+ }
+ detail.append(el('h2','',a.name),el('code','',a.appId),controls);
+ const services=g.services.filter(s=>s.providerAppId===a.appId);
+ if(!services.length)detail.append(el('small','',a.declares?.join(' · ')||'אין שירותים פעילים'));
+ const meters=el('div');meters.id='meters';detail.append(meters);
+ for(const s of services){
+   const box=el('div','meter'),bar=el('div','track'),fill=el('i'),label=el('small');bar.append(fill);
+   box.append(el('div','mono',s.name+' · '+s.version),label,bar);box.dataset.id=s.id;meters.append(box);
+ }
+ const deps=g.dependencies.filter(d=>d.appId===a.appId||services.some(s=>s.name===d.service));
+ if(deps.length)detail.append(el('h3','','תלויות וצרכנים'));
+ for(const d of deps)detail.append(el('code',d.satisfied?'':'bad',d.appId+' → '+d.service+(d.satisfied?' ✓':' ✕')));
+ update();
+}
+function update(){
+ for(const row of document.querySelectorAll('.meter')){
+  const load=g.services.find(s=>String(s.id)===row.dataset.id)?.load;if(!load)continue;
+  row.querySelector('small').textContent=load.active+' פעילים מתוך '+load.capacity+' · '+load.queued+' בתור'+(load.ewmaMs?' · '+load.ewmaMs.toFixed(1)+' ms':'');
+  row.querySelector('i').style.width=Math.min(100,load.active/Math.max(1,load.capacity)*100)+'%';
+ }
+}
+const refresh=watch(async()=>{
+ g=await call('graph');for(const s of g.services)known.add(s.providerAppId);
+ const key=JSON.stringify([g.apps.map(a=>[a.appId,a.running]),g.services.map(s=>s.id),g.dependencies]);
+ if(key!==stamp){stamp=key;draw();}else update();
+},2000);
+$('#install').onclick=run(()=>call('manage',{action:'extras'}));$('#reload').onclick=refresh;$('#filter').oninput=draw;
 </script>

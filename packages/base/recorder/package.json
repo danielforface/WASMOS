@@ -1,10 +1,16 @@
 {
   "id": "wasmos.system.recorder",
   "name": "Recorder",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "format": "panel",
   "capabilities": [
-    "microphone"
+    "microphone",
+    "files.write",
+    "export"
   ],
-  "services": []
+  "services": [],
+  "icon": {
+    "color": "#b63753",
+    "path": "M9 5A3 3 0 1 1 15 5V11A3 3 0 1 1 9 11Z M5 10V11A7 7 0 0 0 19 11V10M12 18V22M8 22H16"
+  }
 }

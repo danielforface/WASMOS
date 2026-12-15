@@ -4,16 +4,18 @@
     {
       "id": "wasmos.system.ai",
       "name": "AI Engine",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "format": "panel",
       "group": "base",
       "slug": "ai",
       "path": "packages/base/ai/main.html",
-      "bytes": 664,
-      "sha256": "53c407563947f808050a9105a7fb60295b68be8dcccf486a299f5b35c6cc8998",
+      "bytes": 6608,
+      "sha256": "a37f42abee859a2bab2eb7bad93806aec70ebfc9b42d5db379403ab0ccf030f3",
       "capabilities": [
         "graph",
-        "service"
+        "service",
+        "invoke",
+        "launch"
       ],
       "services": [
         {
@@ -23,31 +25,39 @@
             "providers"
           ]
         }
-      ]
+      ],
+      "icon": {
+        "path": "M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2Z M19 2V6M17 4H21",
+        "color": "#6441be"
+      }
     },
     {
       "id": "wasmos.system.browser",
       "name": "Browser",
-      "version": "6.2.1",
+      "version": "6.3.0",
       "format": "assemblyscript",
       "group": "base",
       "slug": "browser",
       "path": "packages/base/browser/main.ts",
-      "bytes": 250793,
-      "sha256": "7a8c51dba5e715801574bffda61197e7c69dd8af3a5b02a5bbf2a02a0e76b7f6",
+      "bytes": 253241,
+      "sha256": "86ee177760ab1148a7ecf0e0ceb8234b02fe73911c32ac87706446efb4494508",
       "capabilities": [],
-      "services": []
+      "services": [],
+      "icon": {
+        "path": "M22 12A10 10 0 1 0 2 12A10 10 0 1 0 22 12 M2 12H22M12 2C6 6 6 18 12 22C18 18 18 6 12 2",
+        "color": "#107394"
+      }
     },
     {
       "id": "wasmos.system.calculator",
       "name": "Calculator",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "format": "panel",
       "group": "base",
       "slug": "calculator",
       "path": "packages/base/calculator/main.html",
-      "bytes": 1505,
-      "sha256": "5e6a97ea0cd7702c9b6549b1ce30b2e118f531ca762afc824a45a32d99c22ab1",
+      "bytes": 4983,
+      "sha256": "2ae9e46baeceb5ae6fa34248813e20761e0e3e566c061802a54bf2efe3d7d89c",
       "capabilities": [
         "service"
       ],
@@ -59,35 +69,46 @@
             "calculate"
           ]
         }
-      ]
+      ],
+      "icon": {
+        "path": "M5 2H19V22H5Z M8 6H16M9 11H9.5M14 11H15M9 15H9.5M14 15H15M9 19H9.5M14 19H15",
+        "color": "#4254bc"
+      }
     },
     {
       "id": "wasmos.system.camera",
       "name": "Camera",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "format": "panel",
       "group": "base",
       "slug": "camera",
       "path": "packages/base/camera/main.html",
-      "bytes": 634,
-      "sha256": "aeac1b0841da1e3824761aa6f4331037a81473c9eba67f9e9d474543d56fdc80",
+      "bytes": 4411,
+      "sha256": "6df0f8ebf85757f0b2e00189acfcc8d7b488343ceae6316312360af0d98d24df",
       "capabilities": [
-        "camera"
+        "camera",
+        "files.write",
+        "export"
       ],
-      "services": []
+      "services": [],
+      "icon": {
+        "path": "M3 7H7L9 4H15L17 7H21V20H3Z M16 13A4 4 0 1 0 8 13A4 4 0 1 0 16 13",
+        "color": "#126d69"
+      }
     },
     {
       "id": "wasmos.system.clock",
       "name": "Clock",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "format": "panel",
       "group": "base",
       "slug": "clock",
       "path": "packages/base/clock/main.html",
-      "bytes": 1225,
-      "sha256": "b66ea15b5cb7b1dc369a22037a7de70684ad9dd7208a6a3092be6ea0e7499ebd",
+      "bytes": 5665,
+      "sha256": "ccc6070c20935401027240c977a811fba85ae312429b36986366148416bc2337",
       "capabilities": [
-        "service"
+        "service",
+        "notify"
       ],
       "services": [
         {
@@ -97,99 +118,140 @@
             "now"
           ]
         }
-      ]
+      ],
+      "icon": {
+        "path": "M22 12A10 10 0 1 0 2 12A10 10 0 1 0 22 12 M12 6V12L16 14",
+        "color": "#285aa6"
+      }
     },
     {
       "id": "wasmos.system.control",
       "name": "OS Control Center",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "format": "panel",
       "group": "base",
       "slug": "control",
       "path": "packages/base/control/main.html",
-      "bytes": 528,
-      "sha256": "e479fb180cc97a01f1a8fa7d7eebbcc1e15eb88c94db1542f4dc5694551b1e6b",
+      "bytes": 4829,
+      "sha256": "ed1940ee07f37bc7ee732acd733682d1442442cf09d14d730e3b9f23ccb872f0",
       "capabilities": [
-        "graph"
+        "graph",
+        "manage",
+        "launch"
       ],
-      "services": []
+      "services": [],
+      "icon": {
+        "path": "M3 4H9V12H3ZM15 4H21V8H15ZM3 16H9V20H3ZM15 12H21V20H15Z",
+        "color": "#1d6777"
+      }
     },
     {
       "id": "wasmos.system.files",
       "name": "Files",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "format": "panel",
       "group": "base",
       "slug": "files",
       "path": "packages/base/files/main.html",
-      "bytes": 669,
-      "sha256": "5def0ee7c24af2c2f68c692c7d23b73e0493bcf5134b39ad40721a4df7057974",
+      "bytes": 8548,
+      "sha256": "5eb4d45250490017f8ff4637c6536b968fbe2d239ebddafdad6a9a7685584cee",
       "capabilities": [
-        "files"
+        "files",
+        "files.read",
+        "files.write",
+        "export"
       ],
-      "services": []
+      "services": [],
+      "icon": {
+        "path": "M2 6V19Q2 21 4 21H20Q22 21 22 19V8H11L8 4H4Q2 4 2 6ZM3 11H21",
+        "color": "#a15708"
+      }
     },
     {
       "id": "wasmos.system.microservices",
       "name": "Microservices",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "format": "panel",
       "group": "base",
       "slug": "microservices",
       "path": "packages/base/microservices/main.html",
-      "bytes": 1157,
-      "sha256": "bbc7bc44dca962be979686259c3b1d82e9b82480be93194d81e8911cbdf86fd2",
+      "bytes": 4553,
+      "sha256": "d2a48cdf429996f763d9df56cfe3a3dc431f7e8fcb0a14c4fd9a8d7e42acd394",
       "capabilities": [
         "graph",
-        "manage"
+        "manage",
+        "launch"
       ],
-      "services": []
+      "services": [],
+      "icon": {
+        "path": "M3 3H21V10H3ZM3 14H21V21H3ZM7 6.5H8M7 17.5H8M15 6.5H17M15 17.5H17",
+        "color": "#5d4ca9"
+      }
     },
     {
       "id": "wasmos.system.recorder",
       "name": "Recorder",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "format": "panel",
       "group": "base",
       "slug": "recorder",
       "path": "packages/base/recorder/main.html",
-      "bytes": 489,
-      "sha256": "685a83796febff213e248862b9776006ef35013894b8e9c8a36ea96df0969649",
+      "bytes": 3397,
+      "sha256": "ea7653ddd98ff265b12b24f6adfebc05e2bb58693959cd68361953489e28f3ce",
       "capabilities": [
-        "microphone"
+        "microphone",
+        "files.write",
+        "export"
       ],
-      "services": []
+      "services": [],
+      "icon": {
+        "path": "M9 5A3 3 0 1 1 15 5V11A3 3 0 1 1 9 11Z M5 10V11A7 7 0 0 0 19 11V10M12 18V22M8 22H16",
+        "color": "#b63753"
+      }
     },
     {
       "id": "wasmos.system.services",
       "name": "Service Graph",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "format": "panel",
       "group": "base",
       "slug": "services",
       "path": "packages/base/services/main.html",
-      "bytes": 594,
-      "sha256": "5219baa1286be6deaa83e363097025a736bf1effb2f162eedf3db6243faf9d15",
+      "bytes": 5491,
+      "sha256": "40116e64ff9dd0fa61eb87906e5ddef6d1cd2fdfec92648913cdccdf4e7d4c3c",
       "capabilities": [
-        "graph"
+        "graph",
+        "invoke"
       ],
-      "services": []
+      "services": [],
+      "icon": {
+        "path": "M9 3H15V8H9ZM2 16H8V21H2ZM16 16H22V21H16ZM12 8V12M5 16V12H19V16",
+        "color": "#24549a"
+      }
     },
     {
       "id": "wasmos.system.terminal",
       "name": "Terminal",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "format": "panel",
       "group": "base",
       "slug": "terminal",
       "path": "packages/base/terminal/main.html",
-      "bytes": 875,
-      "sha256": "6681c5fb1bae39e0afc31bfa3819b6616f2eb3c6b72916d04dd7f7ceaf0cbc9d",
+      "bytes": 5265,
+      "sha256": "8916fb4eb63f6e5f1fad79dc3cc69b977a3211dc38f0d20456d201d30b90ad19",
       "capabilities": [
         "graph",
-        "files"
+        "files",
+        "invoke",
+        "launch",
+        "files.read",
+        "files.write"
       ],
-      "services": []
+      "services": [],
+      "icon": {
+        "path": "M3 4H21V20H3ZM7 9L10 12L7 15M13 15H17",
+        "color": "#293850"
+      }
     },
     {
       "id": "wasmos.extra.bouncing-balls",

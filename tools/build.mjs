@@ -12,7 +12,7 @@ const sdk=['// --- WASM ARCHITECT STUDIO AUTO-INJECTED STDLIB START ---',...abi.
 const imports={assemblyscript:'./vendor/assemblyscript.js','assemblyscript/asc':'./vendor/asc.js',binaryen:'./vendor/binaryen.js',long:'./vendor/long.js'};
 const revision=process.env.WASMOS_CATALOG_REVISION||'';
 if(revision&&!/^[a-f0-9]{40}$/.test(revision))throw Error('WASMOS_CATALOG_REVISION requires a full, lowercase Git commit ID');
-const runtime=(await Promise.all(['host/package-store.mjs','host/package-panel.js','host/package-ui.js','host/packet-session.mjs','host/packet-api.mjs'].map(read))).join('\n').replace(/^export /gm,'')
+const runtime='const panelTheme='+JSON.stringify(await read('host/panel.css'))+';\n'+(await Promise.all(['host/package-store.mjs','host/panel-ops.js','host/package-panel.js','host/package-ui.js','host/packet-session.mjs','host/packet-api.mjs'].map(read))).join('\n').replace(/^export /gm,'')
   .replace("const PACKAGE_RELEASE_REVISION = '';", "const PACKAGE_RELEASE_REVISION = '"+revision+"';");
 const slots={HOST_ABI:JSON.stringify(abi),SDK_STRING:JSON.stringify(sdk),ROOTS:JSON.stringify(roots),PACKAGE_RUNTIME:runtime,SDK_SOURCE_FUNCTIONS:stripAutoSdk.toString()+'\n'+withSdk.toString(),COMPILER_IMPORTMAP:'<script type="importmap">'+JSON.stringify({imports})+'</script>'};
 const template=await read('host/studio.template.html');

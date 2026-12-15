@@ -23,14 +23,14 @@ export function getWidth():i32 { return WIDTH; }
 export function getHeight():i32 { return HEIGHT; }
 
 const C_BG:u32       = rgba(12,13,16);
-const C_TOP:u32      = rgba(32,33,36);
-const C_TAB:u32      = rgba(45,47,51);
-const C_TAB_ACT:u32  = rgba(245,246,248);
-const C_TAB_TEXT:u32 = rgba(230,232,235);
-const C_TEXT:u32     = rgba(32,33,36);
-const C_MUTED:u32    = rgba(95,99,104);
-const C_BLUE:u32     = rgba(26,115,232);
-const C_LINE:u32     = rgba(218,220,224);
+const C_TOP:u32      = rgba(19,35,59);
+const C_TAB:u32      = rgba(38,57,84);
+const C_TAB_ACT:u32  = rgba(249,251,254);
+const C_TAB_TEXT:u32 = rgba(220,231,244);
+const C_TEXT:u32     = rgba(24,39,66);
+const C_MUTED:u32    = rgba(81,100,125);
+const C_BLUE:u32     = rgba(36,89,184);
+const C_LINE:u32     = rgba(211,222,237);
 const C_WHITE:u32    = rgba(255,255,255);
 const C_GREEN:u32    = rgba(24,128,56);
 const C_RED:u32      = rgba(217,48,37);
@@ -1695,7 +1695,7 @@ function parseHtmlDocument(t: BrowserTab, html: string): void {
 }
 
 function parsePlainDocument(t:BrowserTab,text:string):void{t.hasDomTree=false;t.elements=new Array<PageElement>();let lines=text.split("\n");for(let i=0;i<lines.length&&i<MAX_ELEMENTS;i++)pushElement(t.elements,E_PRE,lines[i]);layoutDocument(t);}
-function homeElements():Array<PageElement>{let a=new Array<PageElement>();pushElement(a,E_H1,"WASM OS Browser 5.0");pushElement(a,E_TEXT,"Packet-owned browsing: HTTP, TLS 1.3, certificate validation and the complete subresource graph execute inside WebAssembly.");pushElement(a,E_TEXT,"Production HTML/CSS/JavaScript rendering uses the native Chromium/WebView engine in a network-denied surface fed only by WASM-owned bytes.");pushElement(a,E_H2,"Secure quick start");pushElement(a,E_LINK,"Example HTTPS","https://example.com/");pushElement(a,E_LINK,"Let's Encrypt test","https://valid-isrgrootx1.letsencrypt.org/");pushElement(a,E_LINK,"Example HTTP","http://example.com/");return a;}
+function homeElements():Array<PageElement>{return new Array<PageElement>();}
 
 function layoutDocument(t:BrowserTab):void{
   let layoutStarted=now_ms();
@@ -1730,19 +1730,74 @@ function layoutDocument(t:BrowserTab):void{
 function formatMs(v:f64):string{return v<1000?v.toString().substring(0,minI(6,v.toString().length))+"ms":(v/1000.0).toString().substring(0,minI(5,(v/1000.0).toString().length))+"s";}
 function ellipsis(s:string,n:i32):string{return s.length<=n?s:s.substring(0,maxI(0,n-1))+"…";}
 
-function drawButton(x:i32,y:i32,w:i32,h:i32,label:string,enabled:bool=true):void{let hov=hoverX>=x&&hoverX<x+w&&hoverY>=y&&hoverY<y+h;drawRect(x,y,w,h,hov?rgba(224,226,229):C_TOP);drawUnicodeText(label,x+(w-18)/2,y+7,w-8,18,enabled?C_TAB_TEXT:rgba(110,112,116),16);}
+function uiSurface(x:i32,y:i32,w:i32,h:i32,r:i32,col:u32):void{
+  drawRect(x,y+r,w,h-r*2,col);
+  for(let i:i32=0;i<r;i++){
+    let d=r-i-1,dx=r-<i32>Math.sqrt(<f64>(r*r-d*d));
+    drawRect(x+dx,y+i,w-2*dx,1,col);drawRect(x+dx,y+h-1-i,w-2*dx,1,col);
+  }
+}
+function drawButton(x:i32,y:i32,w:i32,h:i32,label:string,enabled:bool=true):void{
+  let hover=hoverX>=x&&hoverX<x+w&&hoverY>=y&&hoverY<y+h,top=y<TABBAR_H;
+  if(hover&&enabled)uiSurface(x,y,w,h,9,top?rgba(58,78,107):rgba(222,233,249));
+  drawUnicodeText(label,x+(w-18)/2,y+6,w-8,19,!enabled?rgba(148,162,182):(top?C_WHITE:(hover?C_BLUE:C_TEXT)),16);
+}
+function startWidth(right:i32):i32{return minI(710,right-100);}
+function startAction(t:BrowserTab,x:i32,y:i32):bool{
+  let right=sidePanel?WIDTH-300:WIDTH,w=startWidth(right),left=(right-w)/2,top=CONTENT_Y+171;
+  if(x<left||x>=left+w)return false;
+  if(y>=top&&y<top+60){let q=trim(addressDraft);if(x>=left+w-60&&q.length){addressFocused=false;navigate(t,q,true);}else addressFocused=true;return true;}
+  if(y>=top+92&&y<top+158){
+    let index=(x-left)/((w+12)/3);if(index<0||index>2||(x-left)%((w+12)/3)>=(w-24)/3)return false;
+    sidePanel=index==0?2:(index==1?1:3);layoutDocument(t);return true;
+  }
+  if(y>=top+216){let row=(y-top-216)/36;if(row<minI(4,bookmarks.length)){navigate(t,bookmarks[row],true);return true;}}
+  return false;
+}
+function drawStart(t:BrowserTab,right:i32):void{
+  let w=startWidth(right),left=(right-w)/2,top=CONTENT_Y+171;
+  drawRect(0,CONTENT_Y,right,CONTENT_H,rgba(242,246,252));
+  drawUnicodeText("WASM OS    /    BROWSER    6.3",left,top-102,w,14,C_BLUE,16);
+  drawUnicodeText("Where to next?",left,top-74,w,38,C_TEXT,16);
+  uiSurface(left,top,w,60,18,addressFocused?C_BLUE:C_LINE);uiSurface(left+2,top+2,w-4,56,16,C_WHITE);
+  let typed=addressFocused&&addressDraft.length>0;
+  drawUnicodeText(typed?ellipsis(addressDraft,60):"Enter an address or search Google",left+22,top+18,w-84,18,typed?C_TEXT:C_MUTED,16);
+  drawUnicodeText("↗",left+w-44,top+15,30,24,C_BLUE,16);
+  for(let i:i32=0;i<3;i++){
+    let x=left+i*((w+12)/3),cw=(w-24)/3,y=top+92;
+    let hover=hoverX>=x&&hoverX<x+cw&&hoverY>=y&&hoverY<y+66;
+    uiSurface(x,y,cw,66,14,hover?rgba(220,234,255):C_WHITE);
+    drawUnicodeText(i==0?"★":(i==1?"◷":"⌁"),x+15,y+18,30,22,C_BLUE,16);
+    drawUnicodeText(i==0?"Bookmarks":(i==1?"History":"Network"),x+49,y+22,cw-56,15,C_TEXT,16);
+  }
+  drawUnicodeText("Saved pages",left,top+184,w,16,C_TEXT,16);
+  if(!bookmarks.length)drawUnicodeText("Use the star in the toolbar to save a page here.",left,top+222,w,14,C_MUTED,16);
+  for(let j=0;j<minI(4,bookmarks.length);j++)drawUnicodeText(ellipsis(bookmarks[j],65),left+6,top+222+j*36,w-12,14,C_BLUE,16);
+}
 
 function drawChrome():void{
   drawRect(0,0,WIDTH,HEIGHT,C_WHITE);drawRect(0,0,WIDTH,TABBAR_H,C_TOP);
-  let x:i32=8;for(let i=0;i<tabs.length;i++){let t=tabs[i];let w=minI(190,maxI(105,(WIDTH-80)/maxI(1,tabs.length)));let act=i==activeTab;drawRect(x,5,w,TABBAR_H-5,act?C_TAB_ACT:C_TAB);let col=act?C_TEXT:C_TAB_TEXT;drawUnicodeText(ellipsis(t.title,20),x+14,12,w-42,13,col,16);drawUnicodeText("×",x+w-25,10,18,16,col,16);x+=w+2;}drawButton(WIDTH-42,5,34,30,"+",true);
+  let x:i32=8;for(let i=0;i<tabs.length;i++){let t=tabs[i];let w=minI(190,maxI(105,(WIDTH-80)/maxI(1,tabs.length)));let act=i==activeTab;uiSurface(x,5,w,TABBAR_H-5,8,act?C_TAB_ACT:C_TAB);if(act)drawRect(x,TABBAR_H-9,w,9,C_TAB_ACT);let col=act?C_TEXT:C_TAB_TEXT;drawUnicodeText(ellipsis(t.title,20),x+14,12,w-42,13,col,16);drawUnicodeText("×",x+w-25,10,18,16,col,16);x+=w+2;}drawButton(WIDTH-42,5,34,30,"+",true);
   drawRect(0,TABBAR_H,WIDTH,NAV_H,C_TAB_ACT);let y=TABBAR_H+7;drawButton(8,y,34,34,"‹",tabNow().historyIndex>0);drawButton(46,y,34,34,"›",tabNow().historyIndex>=0&&tabNow().historyIndex<tabNow().history.length-1);drawButton(84,y,34,34,"↻",true);drawButton(122,y,34,34,"⌂",true);
-  let ax=166,aw=WIDTH-166-164;drawRect(ax,y,aw,34,rgba(232,234,237));if(addressFocused)drawFrame(ax,y,aw,34,C_BLUE);let addr=addressFocused?addressDraft:tabNow().displayUrl;let tc=tlsFind(tabNow().id),lock=tabNow().state==PAGE_TLS_REQUIRED?"! ":(tc&&tc.phase>=TLS_PHASE_ESTABLISHED?"● ":(tc?"◌ ":"◉ "));drawUnicodeText(lock+ellipsis(addr,100),ax+12,y+7,aw-24,14,C_TEXT,16);
+  let ax=166,aw=WIDTH-166-164;uiSurface(ax,y,aw,34,15,addressFocused?C_BLUE:C_LINE);
+  uiSurface(ax+1,y+1,aw-2,32,14,addressFocused?C_WHITE:rgba(235,241,249));
+  let tab=tabNow(),addr=addressFocused?addressDraft:tab.displayUrl,tc=tlsFind(tab.id);
+  let failed=tab.state==PAGE_ERROR||tab.state==PAGE_TLS_REQUIRED;
+  let verified=tc!=null&&tc.phase>=TLS_PHASE_ESTABLISHED&&!failed;
+  drawUnicodeText(failed?"!":(verified?"●":"○"),ax+13,y+8,17,13,failed?C_RED:(verified?C_GREEN:C_MUTED),16);
+  drawUnicodeText(addr.length?ellipsis(addr,92):"Search or enter URL",ax+34,y+7,aw-48,14,addr.length?C_TEXT:C_MUTED,16);
   drawButton(WIDTH-154,y,34,34,bookmarkIndex(tabNow().url)>=0?"★":"☆",true);drawButton(WIDTH-116,y,34,34,"◷",true);drawButton(WIDTH-78,y,34,34,"⌁",true);drawButton(WIDTH-40,y,34,34,"☰",true);
-  drawRect(0,TABBAR_H+NAV_H,WIDTH,BOOKMARK_H,C_TAB_ACT);drawUnicodeText("Packet-owned",14,TABBAR_H+NAV_H+6,100,11,C_GREEN,16);let activeTls=tlsFind(tabNow().id),wire=activeTls?("TLS 1.3 · "+(activeTls.protocol=="h2"?"HTTP/2":"HTTP/1.1")):"HTTP/1.1";drawUnicodeText(wire,118,TABBAR_H+NAV_H+6,150,11,activeTls?C_GREEN:C_MUTED,16);drawUnicodeText((transportMask&2)!=0?"IWA Direct Sockets":((transportMask&4)!=0?"Native raw socket":"RAW OFFLINE"),275,TABBAR_H+NAV_H+6,180,11,(transportMask&1)!=0?C_GREEN:C_RED,16);
+  let sy=TABBAR_H+NAV_H;
+  drawRect(0,sy,WIDTH,BOOKMARK_H,C_TAB_ACT);drawRect(0,CONTENT_Y-1,WIDTH,1,C_LINE);
+  drawUnicodeText("WASM OS",16,sy+5,92,12,C_BLUE,16);
+  let wire=failed?"Connection failed":(!tab.url.length?"New tab":(tc?(verified?("TLS 1.3 · "+(tc.protocol=="h2"?"HTTP/2":"HTTP/1.1")):"TLS · verifying…"):(tab.url.startsWith("http://")?"HTTP · not secure":"No active TLS")));
+  drawUnicodeText(wire,119,sy+5,210,12,failed?C_RED:(verified?C_GREEN:C_MUTED),16);
+  drawUnicodeText((transportMask&2)!=0?"IWA Direct Sockets":((transportMask&4)!=0?"Native raw socket":"Raw transport offline"),342,sy+5,210,12,C_MUTED,16);
 }
 
 function drawPage(t:BrowserTab):void{
   let right=sidePanel?WIDTH-300:WIDTH;drawRect(0,CONTENT_Y,right,CONTENT_H,C_WHITE);
+  if(t.state==PAGE_READY&&!t.url.length){drawStart(t,right);return;}
   if(t.state==PAGE_CONNECTING||t.state==PAGE_SENDING||t.state==PAGE_RECEIVING||t.state==PAGE_PARSING||t.state==PAGE_TLS_HANDSHAKE){drawUnicodeText(t.state==PAGE_TLS_HANDSHAKE?"Establishing TLS 1.3…":"Loading…",36,CONTENT_Y+35,right-72,24,C_TEXT,16);drawUnicodeText(statusMessage,36,CONTENT_Y+72,right-72,13,C_MUTED,16);let pct=t.contentLength>0?minI(100,(t.bytesReceived*100)/maxI(1,t.contentLength)):((frameCounter/3)%100);drawRect(36,CONTENT_Y+105,right-72,4,rgba(232,234,237));drawRect(36,CONTENT_Y+105,((right-72)*pct)/100,4,C_BLUE);return;}
   if(t.state==PAGE_ERROR||t.state==PAGE_TLS_REQUIRED){drawUnicodeText(t.state==PAGE_TLS_REQUIRED?"TLS cryptographic substrate unavailable":"This page cannot be reached",48,CONTENT_Y+50,right-96,30,t.state==PAGE_TLS_REQUIRED?C_AMBER:C_RED,16);drawUnicodeText(t.error,48,CONTENT_Y+105,right-96,15,C_TEXT,18);if(t.state==PAGE_TLS_REQUIRED){drawUnicodeText("The Browser refused host-terminated TLS and did not use fetch, a proxy or a renderer network fallback.",48,CONTENT_Y+165,right-96,13,C_MUTED,16);}return;}
   if(t.hasDomTree){
@@ -1773,6 +1828,7 @@ function hitDomNode(node:DomNode,x:i32,y:i32,scrollY:i32):DomNode|null{
 }
 
 function clickPage(t:BrowserTab,x:i32,y:i32):void{
+  if(t.state==PAGE_READY&&!t.url.length){startAction(t,x,y);return;}
   if(t.hasDomTree){
     let hit=hitDomNode(t.rootDom,x,y,t.scrollY);
     if(hit!=null&&t.jsRealmId>=0){let eventName=String.UTF8.encode("click");host_js_realm_dispatch(t.jsRealmId,hit.uid,changetype<usize>(eventName),eventName.byteLength);}
@@ -1840,7 +1896,7 @@ export function mouseMove(x:i32,y:i32,buttons:i32,mods:i32):void{if(x!=hoverX||y
 export function mouseDown(button:i32,x:i32,y:i32,mods:i32):void{
   if(button!=0)return;let ti=hitTabIndex(x,y);if(ti>=0){let px=8;for(let i=0;i<ti;i++)px+=minI(190,maxI(105,(WIDTH-80)/maxI(1,tabs.length)))+2;let w=minI(190,maxI(105,(WIDTH-80)/maxI(1,tabs.length)));if(x>px+w-34)closeTab(ti);else{activeTab=ti;addressDraft=tabNow().url;}needsRender=true;return;}
   if(y<TABBAR_H&&x>WIDTH-50){addTab("");return;}
-  let ny=TABBAR_H+7;if(y>=ny&&y<ny+34){if(x>=8&&x<42){goHistory(-1);return;}if(x>=46&&x<80){goHistory(1);return;}if(x>=84&&x<118){let u=tabNow().url;if(u.length)navigate(tabNow(),u,false);return;}if(x>=122&&x<156){tabNow().elements=homeElements();tabNow().hasDomTree=false;tabNow().url="";tabNow().displayUrl="";tabNow().title="New Tab";tabNow().state=PAGE_READY;layoutDocument(tabNow());needsRender=true;return;}let ax=166,aw=WIDTH-166-164;if(x>=ax&&x<ax+aw){addressFocused=true;addressDraft=tabNow().url;needsRender=true;return;}if(x>=WIDTH-154&&x<WIDTH-120){toggleBookmark(tabNow());return;}if(x>=WIDTH-116&&x<WIDTH-82){sidePanel=sidePanel==1?0:1;layoutDocument(tabNow());needsRender=true;return;}if(x>=WIDTH-78&&x<WIDTH-44){sidePanel=sidePanel==3?0:3;layoutDocument(tabNow());needsRender=true;return;}if(x>=WIDTH-40){sidePanel=sidePanel==2?0:2;layoutDocument(tabNow());needsRender=true;return;}}
+  let ny=TABBAR_H+7;if(y>=ny&&y<ny+34){if(x>=8&&x<42){goHistory(-1);return;}if(x>=46&&x<80){goHistory(1);return;}if(x>=84&&x<118){let u=tabNow().url;if(u.length)navigate(tabNow(),u,false);return;}if(x>=122&&x<156){resetRequest(tabNow());addressDraft="";addressFocused=true;statusMessage="New tab";tabNow().elements=homeElements();tabNow().hasDomTree=false;tabNow().url="";tabNow().displayUrl="";tabNow().title="New Tab";tabNow().state=PAGE_READY;layoutDocument(tabNow());needsRender=true;return;}let ax=166,aw=WIDTH-166-164;if(x>=ax&&x<ax+aw){addressFocused=true;addressDraft=tabNow().url;needsRender=true;return;}if(x>=WIDTH-154&&x<WIDTH-120){toggleBookmark(tabNow());return;}if(x>=WIDTH-116&&x<WIDTH-82){sidePanel=sidePanel==1?0:1;layoutDocument(tabNow());needsRender=true;return;}if(x>=WIDTH-78&&x<WIDTH-44){sidePanel=sidePanel==3?0:3;layoutDocument(tabNow());needsRender=true;return;}if(x>=WIDTH-40){sidePanel=sidePanel==2?0:2;layoutDocument(tabNow());needsRender=true;return;}}
   addressFocused=false;if(sidePanel&&x>=WIDTH-300&&y>=CONTENT_Y&&y<HEIGHT-STATUS_H){let row=y-(CONTENT_Y+54);if(sidePanel==1&&row>=0){let idx=tabNow().history.length-1-(row/24);if(idx>=0&&idx<tabNow().history.length){tabNow().historyIndex=idx;navigate(tabNow(),tabNow().history[idx],false);return;}}else if(sidePanel==2&&row>=0){let idx=row/42;if(idx>=0&&idx<bookmarks.length){navigate(tabNow(),bookmarks[idx],true);return;}}}if(y>=CONTENT_Y&&y<HEIGHT-STATUS_H)clickPage(tabNow(),x,y);needsRender=true;
 }
 export function mouseUp(button:i32,x:i32,y:i32,mods:i32):void{}
@@ -1902,7 +1958,7 @@ function publishSystemContract():void{
   rendererServiceId=publishService("os.web.renderer","2.0.0","Isolated native-origin Chromium renderer with WASM-routed network", "[{\"name\":\"health\","+io+"},{\"name\":\"status\","+io+"}]");
   websocketServiceId=publishService("os.websocket.client","1.0.0","WASM-owned RFC 6455 client with Service Fabric events", "[{\"name\":\"health\","+io+"},{\"name\":\"open\","+io+",\"events\":[\"socket.*\"]},{\"name\":\"send\","+io+"},{\"name\":\"close\","+io+"}]");
 }
-function publishFinalAppManifest():void{OsApp.publishManifest("{\"schema\":\"wasmos.app/1\",\"id\":\"wasmos.system.browser\",\"name\":\"Browser\",\"version\":\"6.2.1\",\"kind\":\"application\",\"role\":\"Packet-owned browser and reusable web platform provider\",\"summary\":\"WASM owns TLS 1.3, X.509, HTTP/1.1, pooled HTTP/2, CORS, resources and RFC 6455; Tauri supplies networkless native origin partitions and Chromium rendering.\",\"permissions\":{\"required\":[{\"name\":\"network.raw\",\"scopes\":{\"hosts\":[\"*\"],\"ports\":[80,443]}},{\"name\":\"crypto.primitives\"},{\"name\":\"service.publish\"}],\"optional\":[\"download\"]},\"provides\":{\"atoms\":[\"web.open\",\"http2.pool.multiplexed\",\"web.origin.cors\",\"web.renderer.native-origin\",\"web.storage.origin-persistent\",\"web.service-worker\",\"websocket.rfc6455.packet-owned\"],\"services\":[{\"name\":\"os.browser\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.engine\",\"version\":\"4.0.0\"},{\"name\":\"os.url\",\"version\":\"1.0.0\"},{\"name\":\"os.origin.policy\",\"version\":\"1.0.0\"},{\"name\":\"os.http.client\",\"version\":\"2.0.0\"},{\"name\":\"os.tls.client\",\"version\":\"2.0.0\"},{\"name\":\"os.web.resource\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.tabs\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.bookmarks\",\"version\":\"1.0.0\"},{\"name\":\"os.cookie.jar\",\"version\":\"1.0.0\"},{\"name\":\"os.web.renderer\",\"version\":\"2.0.0\"},{\"name\":\"os.websocket.client\",\"version\":\"1.0.0\"}]},\"limitations\":[\"WebTransport unavailable until a WASM QUIC stack exists\",\"WebRTC unavailable until WASM ICE, DTLS, SRTP, SCTP and media pipelines exist\"],\"requires\":{\"services\":[]},\"ui\":{\"headless\":false,\"settings\":true},\"lifecycle\":{\"restart\":\"on-failure\"}}");}
+function publishFinalAppManifest():void{OsApp.publishManifest("{\"schema\":\"wasmos.app/1\",\"id\":\"wasmos.system.browser\",\"name\":\"Browser\",\"version\":\"6.3.0\",\"kind\":\"application\",\"role\":\"Packet-owned browser and reusable web platform provider\",\"summary\":\"WASM owns TLS 1.3, X.509, HTTP/1.1, pooled HTTP/2, CORS, resources and RFC 6455; Tauri supplies networkless native origin partitions and Chromium rendering.\",\"permissions\":{\"required\":[{\"name\":\"network.raw\",\"scopes\":{\"hosts\":[\"*\"],\"ports\":[80,443]}},{\"name\":\"crypto.primitives\"},{\"name\":\"service.publish\"}],\"optional\":[\"download\"]},\"provides\":{\"atoms\":[\"web.open\",\"http2.pool.multiplexed\",\"web.origin.cors\",\"web.renderer.native-origin\",\"web.storage.origin-persistent\",\"web.service-worker\",\"websocket.rfc6455.packet-owned\"],\"services\":[{\"name\":\"os.browser\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.engine\",\"version\":\"4.0.0\"},{\"name\":\"os.url\",\"version\":\"1.0.0\"},{\"name\":\"os.origin.policy\",\"version\":\"1.0.0\"},{\"name\":\"os.http.client\",\"version\":\"2.0.0\"},{\"name\":\"os.tls.client\",\"version\":\"2.0.0\"},{\"name\":\"os.web.resource\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.tabs\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.bookmarks\",\"version\":\"1.0.0\"},{\"name\":\"os.cookie.jar\",\"version\":\"1.0.0\"},{\"name\":\"os.web.renderer\",\"version\":\"2.0.0\"},{\"name\":\"os.websocket.client\",\"version\":\"1.0.0\"}]},\"limitations\":[\"WebTransport unavailable until a WASM QUIC stack exists\",\"WebRTC unavailable until WASM ICE, DTLS, SRTP, SCTP and media pipelines exist\"],\"requires\":{\"services\":[]},\"ui\":{\"headless\":false,\"settings\":true},\"lifecycle\":{\"restart\":\"on-failure\"}}");}
 
 export function appInit(w:i32,h:i32,dpr:f64):void{}
 export function appStart():void{

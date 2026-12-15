@@ -1,3 +1,4 @@
+import {checkPanels} from './panels.mjs';
 import {chromium} from 'playwright-core';
 import {spawn} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -11,7 +12,7 @@ let browser;
 try{
  for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break}catch{}await delay(100);}
  const executablePath=process.env.CHROME_PATH||['/usr/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
- browser=await chromium.launch({executablePath,headless:true,args:['--disable-dev-shm-usage']});
+ browser=await chromium.launch({executablePath,headless:true,args:['--disable-dev-shm-usage','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
  // A fresh profile has no registrations. Playwright's optional SW-blocking init script
  // reads navigator.serviceWorker inside *every* frame, which throws in an opaque panel.
  const ctx=await browser.newContext(),page=await ctx.newPage(),errors=[],external=[],packageRequests=[];
@@ -39,6 +40,7 @@ try{
  assert.equal(await clock.locator('html').evaluate(()=>location.origin),'null'); // srcdoc URL itself has opaque origin
  assert.equal(await clock.locator('html').evaluate(()=>{try{return !navigator.serviceWorker;}catch(e){return e.name==='SecurityError';}}),true);
  assert.equal(await clock.locator('html').evaluate(()=>{try{void parent.document;return false;}catch(e){return e.name==='SecurityError';}}),true);
+ await checkPanels(page,base);
  await page.locator('#package-desktop-bar [data-browse-extras]').click();
  const list=page.locator('[data-catalog-list]');await list.locator('input[value="wasmos.extra.fibonacci"]').check();await list.getByRole('button',{name:'התקנת הבחירה'}).click();
  await page.locator('[data-package-id="wasmos.extra.fibonacci"]').waitFor();assert.deepEqual(packageRequests.filter(p=>p.startsWith('packages/extra/')),['packages/extra/fibonacci/main.wasm']);

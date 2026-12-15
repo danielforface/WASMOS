@@ -64,11 +64,12 @@ test('on-disk catalog is valid; packaged shell has no package payload, catalog f
  const tauri=JSON.parse(await text('src-tauri/tauri.conf.json'));assert.equal(tauri.build.frontendDist,'../dist/shell');
 });
 test('real panel service math and clock handlers, and syntax of all standalone panel scripts',async()=>{
- const handlers=new Map(),dummy={};const env={wasmos:{provide:(name,fn)=>handlers.set(name,fn)},document:{querySelector:()=>dummy,getElementById:()=>dummy},performance,setInterval:()=>0,Date,Intl};
+ const handlers=new Map(),env={wasmos:{provide:(name,fn)=>handlers.set(name,fn)},Date,Intl};
  for(const p of rows.filter(x=>x.format==='panel'&&x.slug!=='nebula')){
-   const source=await text(p.path);for(const [,js] of source.matchAll(/<script>([\s\S]*?)<\/script>/gi)){new Script(js);if(['clock','calculator'].includes(p.slug))runInNewContext(js,env);}
+   const source=await text(p.path);for(const [,provider,js] of source.matchAll(/<script( data-provider)?>([\s\S]*?)<\/script>/gi)){new Script(js);if(provider)runInNewContext(js,env);}
  }
  const calc=handlers.get('os.math');assert.equal(calc('calculate',{expression:'(12+3)*4 / 2'}).result,30);assert.equal(calc('calculate',{expression:'2^3^2'}).result,512);
+ assert.equal(calc('calculate',{expression:'sqrt(81)+cos(0)+2^3^2'}).result,522);
  assert.throws(()=>calc('calculate',{expression:'1/0'}));assert.throws(()=>calc('calculate',{expression:'someFunction()'}));
  assert.ok(handlers.get('os.time')().epochMs>0);
  const neb=await text('packages/extra/nebula/main.html'),wasm=Buffer.from(neb.match(/id="vfs-module">([^<]+)</)[1],'base64');assert.ok(WebAssembly.validate(wasm));assert.ok(!/<script[^>]*\bsrc=/i.test(neb));
