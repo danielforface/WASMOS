@@ -60,13 +60,13 @@ export async function checkPanels(page,base){
  await deny(camera,'storage',{action:'read',path:'/shared/סיכום.txt'},/not granted/);
  await windowFor('camera').locator('[data-host-controls] button').first().click();
  await camera.waitForFunction(()=>!document.querySelector('#take').disabled);await camera.locator('#take').press('Enter');
- await camera.locator('#photos .tint').click();await camera.waitForSelector('#toast:visible');await shot('camera');
+ await camera.locator('#photos .tint').press('Enter');await camera.locator('#toast').filter({hasText:'/shared'}).waitFor();await shot('camera');
  await windowFor('camera').locator('[data-host-controls] button').last().click();
  const recorder=await launch('recorder'),buttons=windowFor('recorder').locator('[data-host-controls] button');
  await buttons.first().click();await recorder.waitForFunction(()=>document.querySelector('#elapsed').textContent!=='00:00:00');
  await buttons.nth(1).click();assert.equal(await buttons.nth(1).textContent(),'המשך');await buttons.nth(1).click();await buttons.last().click();
- await recorder.waitForSelector('audio');await recorder.locator('#clips .primary').press('Enter');await recorder.waitForSelector('#toast:visible');await shot('recorder');
- await page.reload();const restored=await launch('files');await restored.getByText('סיכום.txt',{exact:true}).click();
+ await recorder.waitForSelector('audio');await recorder.locator('#clips .primary').press('Enter');await recorder.locator('#toast').filter({hasText:'/shared'}).waitFor();await shot('recorder');
+ await page.reload();const restored=await launch('files');await restored.locator('#files button').filter({hasText:'סיכום.txt'}).press('Enter');
  await restored.waitForSelector('#editor:visible');assert.equal(await restored.inputValue('#editor'),'שלום WASMOS');
  const index=await restored.evaluate(()=>wasmos.call('files'));
  for(const prefix of ['photo-','recording-'])assert.ok(index.some(n=>n.path.startsWith('/shared/'+prefix)&&n.bytes>0),prefix+' saved');
