@@ -8,9 +8,10 @@ import {IDBFactory} from 'fake-indexeddb';
 
 test('assembled OS DOM: click both installers, keep the extra selection optional, close and relaunch offline',async()=>{
  const html=await readFile('dist/shell/index.html','utf8'),cat=JSON.parse(await readFile('packages/catalog.json')),db=new IDBFactory(),calls=[],errors=[];
- let online=true;const rev='c0ffee00'.repeat(5);
+ let online=true;const pin=html.match(/const PACKAGE_RELEASE_REVISION = '([0-9a-f]{40})';/)?.[1];
+ const rev=pin||'c0ffee00'.repeat(5);
  const fetcher=async url=>{assert.ok(online,'unexpected network after restart');calls.push(url);
-   if(url==='https://api.github.com/repos/danielforface/WASMOS/git/ref/heads/main')return Response.json({ref:'refs/heads/main',object:{type:'commit',sha:rev}});
+   if(!pin&&url==='https://api.github.com/repos/danielforface/WASMOS/git/ref/heads/main')return Response.json({ref:'refs/heads/main',object:{type:'commit',sha:rev}});
    const root='https://raw.githubusercontent.com/danielforface/WASMOS/'+rev+'/';assert.ok(url.startsWith(root));const f=url.slice(root.length);
    assert.ok(f==='packages/catalog.json'||cat.packages.some(p=>p.path===f));return new Response(await readFile(f));
  };
