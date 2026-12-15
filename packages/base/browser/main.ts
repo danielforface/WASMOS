@@ -655,7 +655,13 @@ class H2Stream{
   constructor(id:i32=0,tabId:i32=0,window:i32=65535){this.id=id;this.tabId=tabId;this.sendWindow=window;}
 }
 class TlsConnection{
-  tabId:i32=0;host:string="";port:i32=443;poolOwnerId:i32=0;phase:i32=TLS_PHASE_KEYGEN;opId:i32=-1;opKind:i32=TLS_OP_NONE;keyId:i32=-1;publicKey:Uint8Array=new Uint8Array(0);wire:ByteAccumulator=new ByteAccumulator();handshake:ByteAccumulator=new ByteAccumulator();transcript:ByteAccumulator=new ByteAccumulator();certs:Array<CertificateInfo>=new Array<CertificateInfo>();chainIndex:i32=0;anchorIndex:i32=0;verifyAnchor:bool=false;pendingHandshake:Uint8Array=new Uint8Array(0);pendingInnerType:i32=0;pendingSeq:u64=0;shared:Uint8Array=new Uint8Array(0);offeredPsk:Uint8Array=new Uint8Array(0);offeredTicket:Uint8Array=new Uint8Array(0);handshakeSecret:Uint8Array=new Uint8Array(0);masterSecret:Uint8Array=new Uint8Array(0);resumptionMasterSecret:Uint8Array=new Uint8Array(0);clientHsSecret:Uint8Array=new Uint8Array(0);serverHsSecret:Uint8Array=new Uint8Array(0);clientAppSecret:Uint8Array=new Uint8Array(0);serverAppSecret:Uint8Array=new Uint8Array(0);readKey:Uint8Array=new Uint8Array(0);readIv:Uint8Array=new Uint8Array(0);writeKey:Uint8Array=new Uint8Array(0);writeIv:Uint8Array=new Uint8Array(0);readSeq:u64=0;writeSeq:u64=0;encrypted:bool=false;chainTrusted:bool=false;resumed:bool=false;protocol:string="http/1.1";cipher:string="TLS_AES_128_GCM_SHA256";peerSummary:string="";stapledOcsp:Uint8Array=new Uint8Array(0);tlsSctList:Uint8Array=new Uint8Array(0);outbound:Array<Uint8Array>=new Array<Uint8Array>();h2wire:ByteAccumulator=new ByteAccumulator();h2HeaderStream:i32=0;h2MaxFrame:i32=16384;h2Started:bool=false;h2NextStreamId:i32=3;h2PeerMaxConcurrent:i32=100;h2PeerInitialWindow:i32=65535;h2ConnSendWindow:i32=65535;h2Goaway:bool=false;h2GoawayLast:i32=0x7fffffff;h2Streams:Array<H2Stream>=new Array<H2Stream>();hpackNames:Array<string>=new Array<string>();hpackValues:Array<string>=new Array<string>();hpackBytes:i32=0;hpackMax:i32=4096;aiaUrlsTried:Array<string>=new Array<string>();aiaFetching:bool=false;aiaCandidate:bool=false;anchorCert:CertificateInfo|null=null;revocationChecked:bool=false;crlFetching:bool=false;crlUrlsTried:Array<string>=new Array<string>();pendingRevoked:bool=false;ctQueue:Array<CtSct>=new Array<CtSct>();ctIndex:i32=0;ctValid:i32=0;ctOperators:Array<i32>=new Array<i32>();ctChecked:bool=false;
+  tabId:i32=0;host:string="";port:i32=443;poolOwnerId:i32=0;phase:i32=TLS_PHASE_KEYGEN;opId:i32=-1;opKind:i32=TLS_OP_NONE;keyId:i32=-1;publicKey:Uint8Array=new Uint8Array(0);wire:ByteAccumulator=new ByteAccumulator();handshake:ByteAccumulator=new ByteAccumulator();transcript:ByteAccumulator=new ByteAccumulator();certs:Array<CertificateInfo>=new Array<CertificateInfo>();verifyAnchor:bool=false;pendingHandshake:Uint8Array=new Uint8Array(0);pendingInnerType:i32=0;pendingSeq:u64=0;shared:Uint8Array=new Uint8Array(0);offeredPsk:Uint8Array=new Uint8Array(0);offeredTicket:Uint8Array=new Uint8Array(0);handshakeSecret:Uint8Array=new Uint8Array(0);masterSecret:Uint8Array=new Uint8Array(0);resumptionMasterSecret:Uint8Array=new Uint8Array(0);clientHsSecret:Uint8Array=new Uint8Array(0);serverHsSecret:Uint8Array=new Uint8Array(0);clientAppSecret:Uint8Array=new Uint8Array(0);serverAppSecret:Uint8Array=new Uint8Array(0);readKey:Uint8Array=new Uint8Array(0);readIv:Uint8Array=new Uint8Array(0);writeKey:Uint8Array=new Uint8Array(0);writeIv:Uint8Array=new Uint8Array(0);readSeq:u64=0;writeSeq:u64=0;encrypted:bool=false;chainTrusted:bool=false;resumed:bool=false;protocol:string="http/1.1";cipher:string="TLS_AES_128_GCM_SHA256";peerSummary:string="";stapledOcsp:Uint8Array=new Uint8Array(0);tlsSctList:Uint8Array=new Uint8Array(0);outbound:Array<Uint8Array>=new Array<Uint8Array>();h2wire:ByteAccumulator=new ByteAccumulator();h2HeaderStream:i32=0;h2MaxFrame:i32=16384;h2Started:bool=false;h2NextStreamId:i32=3;h2PeerMaxConcurrent:i32=100;h2PeerInitialWindow:i32=65535;h2ConnSendWindow:i32=65535;h2Goaway:bool=false;h2GoawayLast:i32=0x7fffffff;h2Streams:Array<H2Stream>=new Array<H2Stream>();hpackNames:Array<string>=new Array<string>();hpackValues:Array<string>=new Array<string>();hpackBytes:i32=0;hpackMax:i32=4096;aiaUrlsTried:Array<string>=new Array<string>();aiaFetching:bool=false;anchorCert:CertificateInfo|null=null;revocationChecked:bool=false;crlFetching:bool=false;crlUrlsTried:Array<string>=new Array<string>();pendingRevoked:bool=false;ctQueue:Array<CtSct>=new Array<CtSct>();ctIndex:i32=0;ctValid:i32=0;ctOperators:Array<i32>=new Array<i32>();ctChecked:bool=false;
+  issuers:Array<CertificateInfo>=new Array<CertificateInfo>();
+  path:Array<PathCursor>=new Array<PathCursor>();
+  pendingIssuer:CertificateInfo|null=null;
+  pathSignatures:i32=0;
+  signatureRejects:i32=0;
+  policyRejects:i32=0;
   eeSeen:bool=false;
   signatureChecked:bool=false;
   policyUntil:f64=0;
@@ -710,36 +716,183 @@ function tlsParseCertificateMessage(c:TlsConnection,msg:Uint8Array):bool{
   while(p<end&&c.certs.length<TLS_MAX_CERTS){if(p+3>end)return false;let n=be24(msg,p);p+=3;if(n<1||p+n+2>end)return false;let cert=parseCertificate(bytesSlice(msg,p,p+n));if(!cert.valid)return false;c.certs.push(cert);p+=n;let ex=be16(msg,p);p+=2;if(p+ex>end)return false;let ee=p+ex;while(p<ee){if(p+4>ee)return false;let k=be16(msg,p),l=be16(msg,p+2);p+=4;if(p+l>ee)return false;if(c.certs.length==1&&k==5&&l>=4&&msg[p]==1&&be24(msg,p+1)==l-4)c.stapledOcsp=bytesSlice(msg,p+4,p+l);else if(c.certs.length==1&&k==18)c.tlsSctList=bytesSlice(msg,p,p+l);p+=l;}}
   return p==end&&c.certs.length>0;
 }
-function tlsCertificatePolicy(c:TlsConnection):bool{
-  let now=epoch_ms();for(let i:i32=0;i<c.certs.length;i++){let x=c.certs[i];if(!keyPermitsIssuance(fingerprint(x.spki),c.certs[0].notBefore)){tlsFail(c,"certificate public key is distrusted");return false;}if(now<x.notBefore||now>x.notAfter){tlsFail(c,"certificate is outside its validity period");return false;}if(x.unsupportedCritical){tlsFail(c,"certificate contains an unsupported critical extension");return false;}if(i>0){if(!x.isCa){tlsFail(c,"intermediate certificate lacks CA basic constraint");return false;}if(x.keyUsagePresent&&!x.keyCertSign){tlsFail(c,"intermediate certificate is not authorized to sign certificates");return false;}if(x.pathLen>=0&&i-1>x.pathLen){tlsFail(c,"certificate path exceeds an intermediate pathLen constraint");return false;}}}
-  let leaf=c.certs[0];if(leaf.keyUsagePresent&&!leaf.digitalSignature){tlsFail(c,"leaf certificate is not authorized for digital signatures");return false;}if(leaf.ekuPresent&&!leaf.serverAuth){tlsFail(c,"leaf certificate is not authorized for TLS server authentication");return false;}
-  let targetIp=parseIpLiteral(c.host),hostOk=false;if(targetIp.length){for(let i:i32=0;i<leaf.ipSans.length;i++)if(bytesEq(targetIp,leaf.ipSans[i])){hostOk=true;break;}}else for(let i:i32=0;i<leaf.sans.length;i++)if(dnsMatches(leaf.sans[i],c.host)){hostOk=true;break;}if(!hostOk){tlsFail(c,"certificate subjectAltName does not match "+c.host);return false;}
-  if(!targetIp.length)for(let i:i32=1;i<c.certs.length;i++){let issuer=c.certs[i];for(let j:i32=0;j<issuer.excludedDns.length;j++)if(dnsWithinConstraint(c.host,issuer.excludedDns[j])){tlsFail(c,"certificate DNS name is excluded by a CA name constraint");return false;}if(issuer.permittedDns.length>0){let permitted=false;for(let j:i32=0;j<issuer.permittedDns.length;j++)if(dnsWithinConstraint(c.host,issuer.permittedDns[j])){permitted=true;break;}if(!permitted){tlsFail(c,"certificate DNS name is outside the CA permitted namespace");return false;}}}
-  c.peerSummary=c.host+" · "+c.certs.length.toString()+" certs";return true;
+// Only the leaf is mandatory. The server's extra certificates (and any AIA
+// downloads) are untrusted candidates, not an ordered path or trust anchors.
+const MAX_ISSUER_CANDIDATES:i32=24;
+const MAX_PATH_SIGNATURES:i32=48;
+const MAX_AIA_REQUESTS:i32=8;
+class PathCursor {
+  root:i32=0;
+  issuer:i32=0;
 }
-function tlsOrderPresentedChain(c:TlsConnection):void{if(c.certs.length<2)return;let pool=c.certs,out=new Array<CertificateInfo>(),used=new Array<bool>();for(let i:i32=0;i<pool.length;i++)used.push(false);out.push(pool[0]);used[0]=true;while(out.length<pool.length){let last=out[out.length-1],found:i32=-1;for(let i:i32=1;i<pool.length;i++)if(!used[i]&&bytesEq(last.issuer,pool[i].subject)){found=i;break;}if(found<0)break;used[found]=true;out.push(pool[found]);}c.certs=out;}
-function tlsStartChainValidation(c:TlsConnection):void{tlsOrderPresentedChain(c);if(!tlsCertificatePolicy(c))return;c.phase=TLS_PHASE_CHAIN_VERIFY;c.chainIndex=0;c.anchorIndex=0;c.verifyAnchor=false;tlsContinueChain(c);}
+function tlsCheckCertificate(c:TlsConnection,x:CertificateInfo,depth:i32):string {
+  if(!x.valid)return "invalid certificate";
+  let now=epoch_ms();
+  if(!keyPermitsIssuance(fingerprint(x.spki),c.certs[0].notBefore))return "certificate public key is distrusted";
+  if(now<x.notBefore||now>x.notAfter)return "certificate is outside its validity period";
+  if(x.unsupportedCritical)return "certificate contains an unsupported critical extension";
+  if(x.ekuPresent&&!x.serverAuth)return "certificate is not authorized for TLS server authentication";
+  let targetIp=parseIpLiteral(c.host);
+  if(depth==0){
+    if(x.keyUsagePresent&&!x.digitalSignature)return "leaf certificate is not authorized for digital signatures";
+    if(targetIp.length){
+      for(let j=0;j<x.ipSans.length;j++)if(bytesEq(targetIp,x.ipSans[j]))return "";
+    }else{
+      for(let j=0;j<x.sans.length;j++)if(dnsMatches(x.sans[j],c.host))return "";
+    }
+    return "certificate subjectAltName does not match "+c.host;
+  }
+  if(!x.isCa)return "intermediate certificate lacks CA basic constraint";
+  if(x.keyUsagePresent&&!x.keyCertSign)return "issuer is not authorized to sign certificates";
+  if(x.pathLen>=0&&depth-1>x.pathLen)return "certificate path exceeds a CA pathLen constraint";
+  if(!targetIp.length){
+    for(let j=0;j<x.excludedDns.length;j++)if(dnsWithinConstraint(c.host,x.excludedDns[j]))return "certificate DNS name is excluded by a CA name constraint";
+    if(x.permittedDns.length){
+      for(let j=0;j<x.permittedDns.length;j++)if(dnsWithinConstraint(c.host,x.permittedDns[j]))return "";
+      return "certificate DNS name is outside the CA permitted namespace";
+    }
+  }
+  return "";
+}
+function tlsOfferIssuer(c:TlsConnection,x:CertificateInfo):void{
+  if(c.issuers.length>=MAX_ISSUER_CANDIDATES||!x.valid||bytesEq(x.der,c.certs[0].der))return;
+  for(let i=0;i<c.issuers.length;i++)if(bytesEq(c.issuers[i].der,x.der))return;
+  c.issuers.push(x);
+}
+function tlsStartChainValidation(c:TlsConnection):void{
+  if(!c.certs.length){tlsFail(c,"empty certificate path");return;}
+  let problem=tlsCheckCertificate(c,c.certs[0],0);
+  if(problem.length){tlsFail(c,problem);return;}
+  for(let i=1;i<c.certs.length;i++)tlsOfferIssuer(c,c.certs[i]);
+  c.certs.length=1;
+  c.path.push(new PathCursor());
+  c.phase=TLS_PHASE_CHAIN_VERIFY;
+  tlsContinueChain(c);
+}
 function tlsLeafIssuer(c:TlsConnection):CertificateInfo|null{return c.certs.length>1?c.certs[1]:c.anchorCert;}
 function tlsFinalizeTrust(c:TlsConnection):void{if(c.phase==TLS_PHASE_FAILED||!c.chainTrusted)return;let until=epoch_ms()+TRUST_CACHE_TTL_MS;for(let i=0;i<c.certs.length;i++)until=Math.min(until,c.certs[i].notAfter);if(c.anchorCert!=null)until=Math.min(until,changetype<CertificateInfo>(c.anchorCert).notAfter);c.policyUntil=until;trustCacheStore(c);c.phase=TLS_PHASE_SERVER_FLIGHT;statusMessage="Certificate path, revocation, and CT policy accepted · "+c.peerSummary;let t=tabById(c.tabId);if(t)tlsPump(t,c);}
 function ctOperatorSeen(c:TlsConnection,op:i32):bool{for(let i:i32=0;i<c.ctOperators.length;i++)if(c.ctOperators[i]==op)return true;return false;}
 function ctNext(c:TlsConnection):void{while(c.ctIndex<c.ctQueue.length){let s=c.ctQueue[c.ctIndex++];if(tlsStartVerify(c,TLS_OP_VERIFY_CT,s.alg,s.spki,s.signature,s.signed)){statusMessage="Verifying Certificate Transparency SCT "+c.ctIndex.toString()+"/"+c.ctQueue.length.toString();return;}}tlsFinalizeTrust(c);}
 function tlsTrustReady(c:TlsConnection):void{c.revocationChecked=true;if(c.ctChecked){tlsFinalizeTrust(c);return;}c.ctChecked=true;if(host_ct_log_count()<=0){tlsFinalizeTrust(c);return;}let pre=ctPrecertTbs(c.certs[0]);ctAddList(c,c.tlsSctList,false,new Uint8Array(0));ctAddList(c,c.certs[0].sctList,true,pre);if(c.ctQueue.length==0){tlsFinalizeTrust(c);return;}c.ctIndex=0;c.ctValid=0;c.ctOperators.length=0;ctNext(c);}
 function tlsBeginTrustChecks(c:TlsConnection):void{let leaf=c.certs[0],issuer=tlsLeafIssuer(c);if(c.stapledOcsp.length){if(issuer==null){tlsFail(c,"OCSP issuer certificate unavailable");return;}let o=parseOcspResponse(c.stapledOcsp,leaf,issuer);if(!o.valid){tlsFail(c,"malformed, stale, mismatched, or unauthorized stapled OCSP response");return;}if(o.status==1){tlsFail(c,"certificate is revoked according to stapled OCSP");return;}if(o.status!=0){tlsFail(c,"stapled OCSP status is unknown");return;}if(!tlsStartVerify(c,TLS_OP_VERIFY_OCSP,o.sigAlg,issuer.spki,o.signature,o.tbs))return;statusMessage="Verifying signed stapled OCSP response";return;}if(leaf.mustStaple){tlsFail(c,"certificate requires OCSP stapling but the server supplied none");return;}if(!leaf.noRevAvail&&leaf.crlUrls.length>0&&crlTryNext(c))return;tlsTrustReady(c);}
+// This per-module hint caches only subject DNs. On a hit always re-read
+// the Host DER and current issuance limit and check the guest allowlist.
+const anchorSubjects=new Array<Uint8Array>();
+function tlsReadAnchor(i:i32,name:Uint8Array):CertificateInfo|null{
+  if(i<anchorSubjects.length&&anchorSubjects[i].length&&!bytesEq(anchorSubjects[i],name))return null;
+  let n=host_trust_anchor_size(i);
+  if(n<=0||n>65536)return null;
+  let b=new Uint8Array(n);
+  if(host_trust_anchor_read(i,b.dataStart,n)!=n)return null;
+  let root=parseCertificate(b);
+  if(!root.valid)return null;
+  if(i==anchorSubjects.length)anchorSubjects.push(root.subject);
+  return bytesEq(root.subject,name)?root:null;
+}
+function tlsPathVerify(c:TlsConnection,child:CertificateInfo,issuer:CertificateInfo,anchor:bool):void{
+  if(c.pathSignatures>=MAX_PATH_SIGNATURES){tlsFail(c,"certificate path verification budget exceeded");return;}
+  c.pathSignatures++;
+  c.pendingIssuer=issuer;c.verifyAnchor=anchor;
+  tlsStartVerify(c,TLS_OP_VERIFY_CHAIN,child.sigAlg,issuer.spki,child.signature,child.tbs);
+}
+function tlsPathResult(c:TlsConnection,ok:bool):void{
+  if(c.phase!=TLS_PHASE_CHAIN_VERIFY)return;
+  let issuer=c.pendingIssuer,anchor=c.verifyAnchor;
+  c.pendingIssuer=null;c.verifyAnchor=false;
+  if(issuer==null){tlsFail(c,"unexpected certificate path verification result");return;}
+  if(ok){
+    if(anchor){
+      c.anchorCert=issuer;
+      c.peerSummary=c.host+" · "+c.certs.length.toString()+" certs · anchor "+fingerprint(issuer.der).substring(0,16);
+      let t=tabById(c.tabId);
+      if(t&&!t.isResourceRequest)logLine("TLS path: "+c.peerSummary+" · AIA="+c.aiaUrlsTried.length.toString());
+      c.issuers.length=0;c.path.length=0;
+      c.chainTrusted=true;
+      tlsBeginTrustChecks(c);return;
+    }
+    c.certs.push(issuer);c.path.push(new PathCursor());
+  }else c.signatureRejects++;
+  tlsContinueChain(c);
+}
 function tlsContinueChain(c:TlsConnection):void{
-  if(c.phase==TLS_PHASE_FAILED)return;
-  if(c.certs.length==0){tlsFail(c,"empty certificate path");return;}
-  if(c.chainIndex<c.certs.length-1){let child=c.certs[c.chainIndex],issuer=c.certs[c.chainIndex+1];if(!bytesEq(child.issuer,issuer.subject)){tlsFail(c,"certificate issuer/subject chain mismatch");return;}c.verifyAnchor=false;if(!tlsStartVerify(c,TLS_OP_VERIFY_CHAIN,child.sigAlg,issuer.spki,child.signature,child.tbs))return;return;}
-  let last=c.certs[c.certs.length-1],count=host_trust_anchor_count();while(c.anchorIndex<count){let n=host_trust_anchor_size(c.anchorIndex);if(n<=0||n>65536){c.anchorIndex++;continue;}let b=new Uint8Array(n);if(host_trust_anchor_read(c.anchorIndex,b.dataStart,n)!=n){c.anchorIndex++;continue;}let root=parseCertificate(b);c.anchorIndex++;if(!root.valid||(!bytesEq(last.der,root.der)&&!bytesEq(last.issuer,root.subject)))continue;if(!rootPermitsIssuance(b,root.spki,c.certs[0].notBefore,host_trust_anchor_distrust_after(c.anchorIndex-1)))continue;if(bytesEq(last.der,root.der)){c.anchorCert=root;c.chainTrusted=true;tlsBeginTrustChecks(c);return;}if(!bytesEq(last.issuer,root.subject))continue;c.anchorCert=root;c.verifyAnchor=true;if(!tlsStartVerify(c,TLS_OP_VERIFY_CHAIN,last.sigAlg,root.spki,last.signature,last.tbs))return;return;}if(aiaTryNext(c))return;
-  tlsFail(c,"no trusted TLS root found after exhausting chain and AIA candidates");
+  if(c.phase!=TLS_PHASE_CHAIN_VERIFY||c.opId>=0||c.aiaFetching)return;
+  if(!c.certs.length){tlsFail(c,"empty certificate path");return;}
+  const count=host_trust_anchor_count();
+  if(count<=0||count>1024){tlsFail(c,"missing or invalid host TLS root store");return;}
+  if(c.path.length!=c.certs.length){tlsFail(c,"invalid certificate path state");return;}
+  // Depth-first search over verified prefixes. Try a direct trusted issuer
+  // BEFORE extending with a server-provided cross-sign. A matching name
+  // merely selects a candidate; never trust it without the actual signature.
+  while(c.certs.length){
+    let depth=c.certs.length,child=c.certs[depth-1],cursor=c.path[depth-1];
+    while(cursor.root<count){
+      let i=cursor.root++,root=tlsReadAnchor(i,child.issuer);
+      if(root==null)continue;
+      if(!rootPermitsIssuance(root.der,root.spki,c.certs[0].notBefore,host_trust_anchor_distrust_after(i))||
+         tlsCheckCertificate(c,root,depth).length){c.policyRejects++;continue;}
+      tlsPathVerify(c,child,root,true);return;
+    }
+    if(depth<TLS_MAX_CERTS){
+      while(cursor.issuer<c.issuers.length){
+        let x=c.issuers[cursor.issuer++];
+        if(!bytesEq(child.issuer,x.subject))continue;
+        let cycle=false;
+        for(let j=0;j<depth;j++)if(bytesEq(c.certs[j].der,x.der)){cycle=true;break;}
+        if(cycle)continue;
+        if(tlsCheckCertificate(c,x,depth).length){c.policyRejects++;continue;}
+        tlsPathVerify(c,child,x,false);return;
+      }
+      if(aiaTryNext(c))return;
+    }
+    if(depth==1)break;
+    c.path.pop();c.certs.pop();
+  }
+  let reason="no trusted TLS path (roots="+count.toString()+", signatures="+c.pathSignatures.toString()+
+    ", bad signatures="+c.signatureRejects.toString()+", policy="+c.policyRejects.toString()+", AIA="+c.aiaUrlsTried.length.toString()+")";
+  let t=tabById(c.tabId);
+  if(t&&!t.isResourceRequest){
+    let detail=reason+" · leaf issuer DN SHA-256 "+fingerprint(c.certs[0].issuer);
+    devConsole(t,detail,2);logLine("TLS path: "+detail);
+  }
+  tlsFail(c,reason);
 }
 
 class AiaFetch{socketId:i32=-1;conn:TlsConnection;url:BrowserUrl;response:ByteAccumulator=new ByteAccumulator();sent:bool=false;headerEnd:i32=-1;contentLength:i32=-1;chunked:bool=false;constructor(conn:TlsConnection,url:BrowserUrl){this.conn=conn;this.url=url;}}
 const aiaFetches=new Array<AiaFetch>();
 function aiaSeen(c:TlsConnection,url:string):bool{for(let i:i32=0;i<c.aiaUrlsTried.length;i++)if(c.aiaUrlsTried[i]==url)return true;return false;}
 function collectCertCandidates(b:Uint8Array,p:i32,end:i32,out:Array<CertificateInfo>,depth:i32=0):void{if(depth>12)return;while(p<end&&out.length<16){let n=derNode(b,p,end);if(!n.valid)return;if(n.tag==0x30){let der=bytesSlice(b,n.start,n.end),c=parseCertificate(der);if(c.valid){let duplicate=false;for(let i:i32=0;i<out.length;i++)if(bytesEq(out[i].der,c.der)){duplicate=true;break;}if(!duplicate)out.push(c);}collectCertCandidates(b,n.content,n.end,out,depth+1);}p=n.end;}}
-function aiaTryNext(c:TlsConnection):bool{if(c.aiaFetching||c.certs.length==0)return c.aiaFetching;let last=c.certs[c.certs.length-1];for(let i:i32=0;i<last.aiaIssuers.length;i++){let raw=last.aiaIssuers[i];if(aiaSeen(c,raw))continue;c.aiaUrlsTried.push(raw);let u=parseUrl(raw);if(!u.valid||u.secure)continue;let a=new AiaFetch(c,u);a.socketId=tcpConnectString(u.host,u.port,3);if(a.socketId<0)continue;c.aiaFetching=true;aiaFetches.push(a);statusMessage="Building alternate certificate path via AIA · "+u.host;return true;}return false;}
+function aiaTryNext(c:TlsConnection):bool{
+  if(c.aiaFetching||!c.certs.length||c.issuers.length>=MAX_ISSUER_CANDIDATES)return c.aiaFetching;
+  let last=c.certs[c.certs.length-1];
+  for(let i=0;i<last.aiaIssuers.length&&c.aiaUrlsTried.length<MAX_AIA_REQUESTS;i++){
+    let raw=last.aiaIssuers[i];if(aiaSeen(c,raw))continue;
+    let u=parseUrl(raw);if(!u.valid||u.secure)continue;
+    c.aiaUrlsTried.push(raw);
+    let a=new AiaFetch(c,u);a.socketId=tcpConnectString(u.host,u.port,3);
+    if(a.socketId<0)continue;
+    c.aiaFetching=true;aiaFetches.push(a);
+    statusMessage="Building alternate certificate path via AIA · "+u.host;return true;
+  }
+  return false;
+}
 function aiaRemove(a:AiaFetch):void{for(let i:i32=aiaFetches.length-1;i>=0;i--)if(aiaFetches[i]===a)aiaFetches.splice(i,1);}
-function aiaComplete(a:AiaFetch,networkOk:bool):void{let c=a.conn;c.aiaFetching=false;if(a.socketId>=0){host_tcp_close(a.socketId);a.socketId=-1;}aiaRemove(a);if(c.phase==TLS_PHASE_FAILED)return;let accepted=false;if(networkOk&&a.headerEnd>=0){let headers=a.response.text(0,a.headerEnd),status=parseStatus(headers);if(status==200){let raw=a.response.slice(a.headerEnd,a.response.length),body=a.chunked?decodeChunked(raw):raw,candidates=new Array<CertificateInfo>(),last=c.certs[c.certs.length-1];collectCertCandidates(body,0,body.length,candidates);for(let i:i32=0;i<candidates.length;i++){let x=candidates[i],now=epoch_ms();if(bytesEq(last.issuer,x.subject)&&x.isCa&&(!x.keyUsagePresent||x.keyCertSign)&&!x.unsupportedCritical&&now>=x.notBefore&&now<=x.notAfter){let duplicate=false;for(let j:i32=0;j<c.certs.length;j++)if(bytesEq(c.certs[j].der,x.der)){duplicate=true;break;}if(!duplicate){c.certs.push(x);c.aiaCandidate=true;c.anchorIndex=0;accepted=true;break;}}}}}if(accepted){if(!tlsCertificatePolicy(c))return;tlsContinueChain(c);return;}if(!aiaTryNext(c))tlsFail(c,"AIA issuer retrieval exhausted without a valid intermediate certificate");}
+function aiaComplete(a:AiaFetch,networkOk:bool):void{
+  let c=a.conn;c.aiaFetching=false;
+  if(a.socketId>=0){host_tcp_close(a.socketId);a.socketId=-1;}
+  aiaRemove(a);
+  if(c.phase!=TLS_PHASE_CHAIN_VERIFY||!c.certs.length)return;
+  if(networkOk&&a.headerEnd>=0&&parseStatus(a.response.text(0,a.headerEnd))==200){
+    let raw=a.response.slice(a.headerEnd,a.response.length),body=a.chunked?decodeChunked(raw):raw;
+    let candidates=new Array<CertificateInfo>(),child=c.certs[c.certs.length-1];
+    collectCertCandidates(body,0,body.length,candidates);
+    for(let i=0;i<candidates.length;i++){
+      let x=candidates[i];
+      if(bytesEq(child.issuer,x.subject))tlsOfferIssuer(c,x);
+    }
+  }
+  // Same policy, signature validation and backtracking as presented issuers.
+  tlsContinueChain(c);
+}
 function aiaPump(a:AiaFetch,state:i32):void{if(state<0){aiaComplete(a,false);return;}if(state==1&&!a.sent){let host=authorityHost(a.url.host)+(a.url.port!=80?":"+a.url.port.toString():""),req=utf8Bytes("GET "+a.url.path+" HTTP/1.1\r\nHost: "+host+"\r\nUser-Agent: WASM-OS-Browser/3.0 AIA\r\nAccept: application/pkix-cert,application/pkcs7-mime,*/*\r\nConnection: close\r\n\r\n");let n=host_tcp_send(a.socketId,req.dataStart,req.length);if(n!=req.length){aiaComplete(a,false);return;}a.sent=true;}let loops:i32=0;while(a.socketId>=0&&host_tcp_pending(a.socketId)>0&&loops<32){let n=host_tcp_receive(a.socketId,rxScratch.dataStart,rxScratch.length);if(n<=0)break;if(!a.response.append(rxScratch,n)){aiaComplete(a,false);return;}if(a.headerEnd<0){a.headerEnd=findHeaderEnd(a.response.data,a.response.length);if(a.headerEnd>=0){let h=a.response.text(0,a.headerEnd),cl=headerValue(h,"content-length");if(cl.length)a.contentLength=I32.parseInt(cl);a.chunked=lower(headerValue(h,"transfer-encoding")).includes("chunked");}}loops++;}if(a.socketId<0)return;if(a.headerEnd>=0&&!a.chunked&&a.contentLength>=0&&a.response.length-a.headerEnd>=a.contentLength){aiaComplete(a,true);return;}if(state==3)aiaComplete(a,a.headerEnd>=0);}
 class CrlFetch{socketId:i32=-1;conn:TlsConnection;url:BrowserUrl;response:ByteAccumulator=new ByteAccumulator();sent:bool=false;headerEnd:i32=-1;contentLength:i32=-1;chunked:bool=false;constructor(conn:TlsConnection,url:BrowserUrl){this.conn=conn;this.url=url;}}
 const crlFetches=new Array<CrlFetch>();
@@ -818,11 +971,11 @@ function tlsPump(t:BrowserTab,c:TlsConnection):void{if(c.phase==TLS_PHASE_FAILED
   let loops:i32=0;while(c.opId<0&&host_tcp_pending(t.socketId)>0&&loops<32){let n=host_tcp_receive(t.socketId,rxScratch.dataStart,rxScratch.length);if(n<=0)break;if(!c.wire.append(rxScratch,n)){tlsFail(c,"TLS wire buffer overflow");return;}tlsConsumeWire(t,c);loops++;}
   if(st==3&&t.socketId>=0){t.socketId=-1;c.h2Goaway=true;if(c.protocol=="h2"){if(c.h2Streams.length>0)h2AbortAll(c,"HTTP/2 transport closed with active streams");return;}if(c.phase>=TLS_PHASE_ESTABLISHED&&t.headerEnd>=0&&t.state==PAGE_RECEIVING)finalizeResponse(t);else if(t.state!=PAGE_READY)tlsFail(c,"TCP closed before secure response completed");}}
 
-export function cryptoEvent(opId:i32,state:i32,resultBytes:i32):void{for(let i:i32=0;i<tlsConnections.length;i++){let c=tlsConnections[i];if(c.opId!=opId)continue;let t=tabById(c.tabId);if(!t)return;if(state<0){let e=tlsCryptoError(opId);host_crypto_op_release(opId);c.opId=-1;tlsFail(c,e);return;}if(state==0)return;let result=tlsCryptoResult(opId),kind=c.opKind;host_crypto_op_release(opId);c.opId=-1;c.opKind=TLS_OP_NONE;
+export function cryptoEvent(opId:i32,state:i32,resultBytes:i32):void{for(let i:i32=0;i<tlsConnections.length;i++){let c=tlsConnections[i];if(c.opId!=opId)continue;let t=tabById(c.tabId);if(!t)return;if(state<0){let e=tlsCryptoError(opId);host_crypto_op_release(opId);c.opId=-1;if(c.opKind==TLS_OP_VERIFY_CHAIN){c.opKind=TLS_OP_NONE;tlsPathResult(c,false);return;}tlsFail(c,e);return;}if(state==0)return;let result=tlsCryptoResult(opId),kind=c.opKind;host_crypto_op_release(opId);c.opId=-1;c.opKind=TLS_OP_NONE;
     if(kind==TLS_OP_KEYGEN){if(result.length!=69){tlsFail(c,"invalid P-256 key generation result");return;}c.keyId=<i32>be32(result,0);c.publicKey=bytesSlice(result,4,result.length);c.phase=TLS_PHASE_CLIENT_HELLO;tlsPump(t,c);return;}
     if(kind==TLS_OP_DERIVE){if(result.length!=32){tlsFail(c,"invalid ECDH shared secret size");return;}c.shared=result;tlsDeriveHandshakeSecrets(c);tlsPump(t,c);return;}
     if(kind==TLS_OP_DECRYPT){if(result.length==0){tlsFail(c,"empty authenticated TLS record");return;}tlsHandlePlaintext(t,c,result);tlsPump(t,c);return;}
-    if(kind==TLS_OP_VERIFY_CHAIN){let ok=result.length==1&&result[0]==1;if(!ok){if(c.verifyAnchor){c.verifyAnchor=false;c.anchorCert=null;tlsContinueChain(c);}else if(c.aiaCandidate&&c.certs.length>1&&c.chainIndex==c.certs.length-2){c.certs.pop();c.aiaCandidate=false;c.anchorIndex=0;if(!aiaTryNext(c))tlsFail(c,"all alternate AIA issuer signatures were rejected");}else tlsFail(c,"certificate chain signature verification failed");return;}if(c.verifyAnchor){c.chainTrusted=true;c.verifyAnchor=false;tlsBeginTrustChecks(c);}else{c.aiaCandidate=false;c.chainIndex++;tlsContinueChain(c);}return;}
+    if(kind==TLS_OP_VERIFY_CHAIN){tlsPathResult(c,result.length==1&&result[0]==1);return;}
     if(kind==TLS_OP_VERIFY_OCSP){if(result.length!=1||result[0]!=1){tlsFail(c,"stapled OCSP signature verification failed");return;}tlsTrustReady(c);return;}
     if(kind==TLS_OP_VERIFY_CRL){if(result.length!=1||result[0]!=1){if(crlTryNext(c))return;crlSoftFail(c);return;}if(c.pendingRevoked){tlsFail(c,"certificate serial is present in a signed current CRL");return;}tlsTrustReady(c);return;}
     if(kind==TLS_OP_VERIFY_CT){if(result.length==1&&result[0]==1){let s=c.ctQueue[c.ctIndex-1];c.ctValid++;if(!ctOperatorSeen(c,s.operator))c.ctOperators.push(s.operator);}ctNext(c);return;}
@@ -1749,7 +1902,7 @@ function publishSystemContract():void{
   rendererServiceId=publishService("os.web.renderer","2.0.0","Isolated native-origin Chromium renderer with WASM-routed network", "[{\"name\":\"health\","+io+"},{\"name\":\"status\","+io+"}]");
   websocketServiceId=publishService("os.websocket.client","1.0.0","WASM-owned RFC 6455 client with Service Fabric events", "[{\"name\":\"health\","+io+"},{\"name\":\"open\","+io+",\"events\":[\"socket.*\"]},{\"name\":\"send\","+io+"},{\"name\":\"close\","+io+"}]");
 }
-function publishFinalAppManifest():void{OsApp.publishManifest("{\"schema\":\"wasmos.app/1\",\"id\":\"wasmos.system.browser\",\"name\":\"Browser\",\"version\":\"6.2.0\",\"kind\":\"application\",\"role\":\"Packet-owned browser and reusable web platform provider\",\"summary\":\"WASM owns TLS 1.3, X.509, HTTP/1.1, pooled HTTP/2, CORS, resources and RFC 6455; Tauri supplies networkless native origin partitions and Chromium rendering.\",\"permissions\":{\"required\":[{\"name\":\"network.raw\",\"scopes\":{\"hosts\":[\"*\"],\"ports\":[80,443]}},{\"name\":\"crypto.primitives\"},{\"name\":\"service.publish\"}],\"optional\":[\"download\"]},\"provides\":{\"atoms\":[\"web.open\",\"http2.pool.multiplexed\",\"web.origin.cors\",\"web.renderer.native-origin\",\"web.storage.origin-persistent\",\"web.service-worker\",\"websocket.rfc6455.packet-owned\"],\"services\":[{\"name\":\"os.browser\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.engine\",\"version\":\"4.0.0\"},{\"name\":\"os.url\",\"version\":\"1.0.0\"},{\"name\":\"os.origin.policy\",\"version\":\"1.0.0\"},{\"name\":\"os.http.client\",\"version\":\"2.0.0\"},{\"name\":\"os.tls.client\",\"version\":\"2.0.0\"},{\"name\":\"os.web.resource\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.tabs\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.bookmarks\",\"version\":\"1.0.0\"},{\"name\":\"os.cookie.jar\",\"version\":\"1.0.0\"},{\"name\":\"os.web.renderer\",\"version\":\"2.0.0\"},{\"name\":\"os.websocket.client\",\"version\":\"1.0.0\"}]},\"limitations\":[\"WebTransport unavailable until a WASM QUIC stack exists\",\"WebRTC unavailable until WASM ICE, DTLS, SRTP, SCTP and media pipelines exist\"],\"requires\":{\"services\":[]},\"ui\":{\"headless\":false,\"settings\":true},\"lifecycle\":{\"restart\":\"on-failure\"}}");}
+function publishFinalAppManifest():void{OsApp.publishManifest("{\"schema\":\"wasmos.app/1\",\"id\":\"wasmos.system.browser\",\"name\":\"Browser\",\"version\":\"6.2.1\",\"kind\":\"application\",\"role\":\"Packet-owned browser and reusable web platform provider\",\"summary\":\"WASM owns TLS 1.3, X.509, HTTP/1.1, pooled HTTP/2, CORS, resources and RFC 6455; Tauri supplies networkless native origin partitions and Chromium rendering.\",\"permissions\":{\"required\":[{\"name\":\"network.raw\",\"scopes\":{\"hosts\":[\"*\"],\"ports\":[80,443]}},{\"name\":\"crypto.primitives\"},{\"name\":\"service.publish\"}],\"optional\":[\"download\"]},\"provides\":{\"atoms\":[\"web.open\",\"http2.pool.multiplexed\",\"web.origin.cors\",\"web.renderer.native-origin\",\"web.storage.origin-persistent\",\"web.service-worker\",\"websocket.rfc6455.packet-owned\"],\"services\":[{\"name\":\"os.browser\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.engine\",\"version\":\"4.0.0\"},{\"name\":\"os.url\",\"version\":\"1.0.0\"},{\"name\":\"os.origin.policy\",\"version\":\"1.0.0\"},{\"name\":\"os.http.client\",\"version\":\"2.0.0\"},{\"name\":\"os.tls.client\",\"version\":\"2.0.0\"},{\"name\":\"os.web.resource\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.tabs\",\"version\":\"1.0.0\"},{\"name\":\"os.browser.bookmarks\",\"version\":\"1.0.0\"},{\"name\":\"os.cookie.jar\",\"version\":\"1.0.0\"},{\"name\":\"os.web.renderer\",\"version\":\"2.0.0\"},{\"name\":\"os.websocket.client\",\"version\":\"1.0.0\"}]},\"limitations\":[\"WebTransport unavailable until a WASM QUIC stack exists\",\"WebRTC unavailable until WASM ICE, DTLS, SRTP, SCTP and media pipelines exist\"],\"requires\":{\"services\":[]},\"ui\":{\"headless\":false,\"settings\":true},\"lifecycle\":{\"restart\":\"on-failure\"}}");}
 
 export function appInit(w:i32,h:i32,dpr:f64):void{}
 export function appStart():void{

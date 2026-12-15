@@ -28,13 +28,13 @@
     {
       "id": "wasmos.system.browser",
       "name": "Browser",
-      "version": "6.2.0",
+      "version": "6.2.1",
       "format": "assemblyscript",
       "group": "base",
       "slug": "browser",
       "path": "packages/base/browser/main.ts",
-      "bytes": 248855,
-      "sha256": "d153c68e4569db62642a63f047102573d0b76ae1c513d2a95df1fe7d5f69d64d",
+      "bytes": 250793,
+      "sha256": "7a8c51dba5e715801574bffda61197e7c69dd8af3a5b02a5bbf2a02a0e76b7f6",
       "capabilities": [],
       "services": []
     },
